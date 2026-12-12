@@ -2,12 +2,6 @@ name: TailMesh
 options:
   bundleIdPrefix: xyz.2020713
   developmentLanguage: en
-  knownRegions:
-    - en
-    - zh-Hans
-    - zh-Hant
-    - ja
-    - ko
   deploymentTarget:
     iOS: "26.0"
     macOS: "26.0"
@@ -20,7 +14,7 @@ packages:
     path: Packages/HeadscaleKit
   AssistantKit:
     url: https://github.com/zxfccmm4/AssistantKit.git
-    from: 0.3.0
+    from: 0.3.1
 
 settings:
   base:

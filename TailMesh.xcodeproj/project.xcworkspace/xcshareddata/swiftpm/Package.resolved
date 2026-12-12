@@ -1,13 +1,13 @@
 {
-  "originHash" : "9db2f40c5e0890e4c6ade1cfda894bf13561663021731284041f9594eb523f16",
+  "originHash" : "6515fa567af7be0178b550f133a5eda1e17dd0b7651ebd846b533246835f78d6",
   "pins" : [
     {
       "identity" : "assistantkit",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/zxfccmm4/AssistantKit.git",
       "state" : {
-        "revision" : "452f4207455fc615bd3e5ab8865bbe19198b42ec",
-        "version" : "0.3.0"
+        "revision" : "bbb956d2cb09514baf196e6fa384a88be94a4173",
+        "version" : "0.3.1"
       }
     },
     {
