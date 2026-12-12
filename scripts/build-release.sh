@@ -109,10 +109,12 @@ build_ios_ipa() {
         -destination 'generic/platform=iOS' \
         -archivePath "$archive_path" \
         -derivedDataPath "$WORK_DIR/dd-ios" \
+        -clonedSourcePackagesDirPath "$WORK_DIR/spm-cache" \
         CODE_SIGNING_ALLOWED=NO \
         CODE_SIGNING_REQUIRED=NO \
         CODE_SIGN_IDENTITY="" \
         AD_HOC_CODE_SIGNING_ALLOWED=NO \
+        OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -solver-expression-time-threshold=60 -Xfrontend -solver-memory-threshold=1073741824' \
         MARKETING_VERSION="$VERSION" \
         CURRENT_PROJECT_VERSION="$BUILD_NUM" \
         >"$log_file" 2>&1; then
@@ -156,10 +158,12 @@ build_mac_dmg() {
         -destination 'generic/platform=macOS' \
         -archivePath "$archive_path" \
         -derivedDataPath "$WORK_DIR/dd-mac" \
+        -clonedSourcePackagesDirPath "$WORK_DIR/spm-cache" \
         ONLY_ACTIVE_ARCH=NO \
         CODE_SIGNING_ALLOWED=NO \
         CODE_SIGNING_REQUIRED=NO \
         CODE_SIGN_IDENTITY="" \
+        OTHER_SWIFT_FLAGS='$(inherited) -Xfrontend -solver-expression-time-threshold=60 -Xfrontend -solver-memory-threshold=1073741824' \
         MARKETING_VERSION="$VERSION" \
         CURRENT_PROJECT_VERSION="$BUILD_NUM" \
         >"$log_file" 2>&1; then

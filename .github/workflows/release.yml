@@ -39,7 +39,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           fetch-depth: 0
           fetch-tags: true
@@ -88,14 +88,6 @@ jobs:
           xcrun --sdk iphoneos --show-sdk-version
           xcrun --sdk macosx --show-sdk-version
 
-      - name: Install XcodeGen
-        if: steps.guard.outputs.skip != 'true'
-        run: |
-          if ! command -v xcodegen >/dev/null 2>&1; then
-            brew install xcodegen
-          fi
-          xcodegen --version
-
       - name: Resolve release version
         id: ver
         if: steps.guard.outputs.skip != 'true'
@@ -139,7 +131,7 @@ jobs:
 
       - name: Upload build artifacts to workflow run
         if: steps.guard.outputs.skip != 'true'
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: TailMesh-${{ steps.ver.outputs.tag }}-packages
           path: |
