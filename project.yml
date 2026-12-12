@@ -14,7 +14,7 @@ packages:
     path: Packages/HeadscaleKit
   AssistantKit:
     url: https://github.com/zxfccmm4/AssistantKit.git
-    from: 0.3.1
+    from: 0.3.2
 
 settings:
   base:
