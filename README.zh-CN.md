@@ -11,6 +11,7 @@
 </p>
 
 <p>
+  <a href="https://github.com/zxfccmm4/TailMesh/releases/latest"><img src="https://img.shields.io/github/v/release/zxfccmm4/TailMesh?style=flat-square&color=007AFF&label=Release" alt="Latest Release" /></a>
   <img src="https://img.shields.io/badge/Platform-iOS%2026%20%7C%20iPadOS%2026%20%7C%20macOS%2026-1C1C1E?style=flat-square" alt="Platform" />
   <img src="https://img.shields.io/badge/Swift-6.0%20Strict%20Concurrency-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6" />
   <img src="https://img.shields.io/badge/Languages-EN%20%7C%20%E7%AE%80%E4%B8%AD%20%7C%20%E7%B9%81%E4%B8%AD%20%7C%20JA%20%7C%20KO-007AFF?style=flat-square" alt="Languages" />
@@ -21,8 +22,9 @@
   <a href="#核心特性">核心特性</a> &nbsp;·&nbsp;
   <a href="#平台支持">平台支持</a> &nbsp;·&nbsp;
   <a href="#多语言支持">多语言</a> &nbsp;·&nbsp;
-  <a href="#项目架构">项目架构</a> &nbsp;·&nbsp;
-  <a href="#源码构建">源码构建</a>
+  <a href="#下载安装">下载安装</a> &nbsp;·&nbsp;
+  <a href="#源码构建">源码构建</a> &nbsp;·&nbsp;
+  <a href="./CHANGELOG.zh-CN.md">更新日志</a>
 </p>
 
 </div>
@@ -123,6 +125,13 @@ TailMesh
         │       └── Localizable.xcstrings # 核心包多语言目录（117 词条 × 5 语种）
         └── Tests/HeadscaleKitTests/    # Swift Testing 测试套件（25 项测试 / 6 个套件）
 ```
+
+## 下载安装
+
+前往 [GitHub Releases](https://github.com/zxfccmm4/TailMesh/releases/latest) 下载最新版本的预编译安装包：
+
+- **iOS / iPadOS（`TailMesh-v*.ipa`）**：未签名侧载安装包，支持 TrollStore、AltStore、SideStore、Sideloadly 或 Feather 签名安装。
+- **macOS（`TailMesh-v*-macOS.dmg`）**：通用架构（Apple Silicon + Intel）Ad-Hoc 签名镜像；首次打开如遇 Gatekeeper 提示，请右键选择「打开」或在终端执行 `xattr -cr /Applications/TailMesh.app`。
 
 ## 源码构建
 

@@ -11,6 +11,7 @@
 </p>
 
 <p>
+  <a href="https://github.com/zxfccmm4/TailMesh/releases/latest"><img src="https://img.shields.io/github/v/release/zxfccmm4/TailMesh?style=flat-square&color=007AFF&label=Release" alt="Latest Release" /></a>
   <img src="https://img.shields.io/badge/Platform-iOS%2026%20%7C%20iPadOS%2026%20%7C%20macOS%2026-1C1C1E?style=flat-square" alt="Platform" />
   <img src="https://img.shields.io/badge/Swift-6.0%20Strict%20Concurrency-F05138?style=flat-square&logo=swift&logoColor=white" alt="Swift 6" />
   <img src="https://img.shields.io/badge/Languages-EN%20%7C%20%E7%AE%80%E4%B8%AD%20%7C%20%E7%B9%81%E4%B8%AD%20%7C%20JA%20%7C%20KO-007AFF?style=flat-square" alt="Languages" />
@@ -21,8 +22,9 @@
   <a href="#highlights">Highlights</a> &nbsp;·&nbsp;
   <a href="#platform-coverage">Platform Coverage</a> &nbsp;·&nbsp;
   <a href="#localization">Localization</a> &nbsp;·&nbsp;
-  <a href="#architecture">Architecture</a> &nbsp;·&nbsp;
-  <a href="#build-from-source">Build</a>
+  <a href="#install">Install</a> &nbsp;·&nbsp;
+  <a href="#build-from-source">Build</a> &nbsp;·&nbsp;
+  <a href="./CHANGELOG.md">Changelog</a>
 </p>
 
 </div>
@@ -123,6 +125,13 @@ TailMesh
         │       └── Localizable.xcstrings # Package String Catalog (117 keys × 5 locales)
         └── Tests/HeadscaleKitTests/    # Swift Testing suite (25 tests / 6 suites)
 ```
+
+## Install
+
+Download the latest release packages from [GitHub Releases](https://github.com/zxfccmm4/TailMesh/releases/latest):
+
+- **iOS / iPadOS (`TailMesh-v*.ipa`)**: Unsigned sideloadable IPA for TrollStore, AltStore, SideStore, Sideloadly, or Feather.
+- **macOS (`TailMesh-v*-macOS.dmg`)**: Universal (Apple Silicon + Intel) ad-hoc signed disk image. On first launch, if Gatekeeper prompts, right-click → **Open** or run `xattr -cr /Applications/TailMesh.app`.
 
 ## Build from Source
 

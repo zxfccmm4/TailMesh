@@ -1,0 +1,195 @@
+name: Build & Release Unsigned IPA + macOS DMG
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'README.md'
+      - 'README.zh-CN.md'
+      - 'LICENSE'
+      - 'AGENTS.md'
+      - '.gitignore'
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Release version without leading v (leave empty to auto-resolve from project.yml / next patch tag)'
+        required: false
+        default: ''
+      runner:
+        description: 'GitHub macOS 26 runner (macos-26-intel avoids arm64 queue timeouts; both produce Universal macOS + arm64 iOS)'
+        type: choice
+        options:
+          - macos-26-intel
+          - macos-26
+        default: macos-26-intel
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tailmesh-release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Build Unsigned IPA & macOS DMG
+    runs-on: ${{ inputs.runner || 'macos-26-intel' }}
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          fetch-tags: true
+
+      - name: Check if HEAD is already published with IPA & DMG
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            echo "skip=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          HEAD_TAGS="$(git tag --points-at HEAD 'v[0-9]*' || true)"
+          for tag in $HEAD_TAGS; do
+            ASSETS="$(gh release view "$tag" --json assets --jq '[.assets[].name] | join(",")' 2>/dev/null || true)"
+            if [[ "$ASSETS" == *".ipa"* && "$ASSETS" == *".dmg"* ]]; then
+              echo "HEAD is already published under release ${tag} with IPA & DMG (${ASSETS}); skipping duplicate CI release."
+              echo "skip=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "skip=false" >> "$GITHUB_OUTPUT"
+
+      - name: Select latest Xcode 26+ with iOS SDK
+        if: steps.guard.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          SELECTED=""
+          for app in $(ls -d /Applications/Xcode_27*.app /Applications/Xcode_26*.app /Applications/Xcode.app 2>/dev/null | sort -Vr | uniq); do
+            if DEVELOPER_DIR="$app/Contents/Developer" xcrun --sdk iphoneos --show-sdk-version >/dev/null 2>&1; then
+              SELECTED="$app"
+              break
+            fi
+          done
+          if [[ -z "$SELECTED" ]]; then
+            echo "Error: No Xcode with iphoneos SDK found on runner." >&2
+            ls -la /Applications/Xcode*.app >&2 || true
+            exit 1
+          fi
+          echo "Selected Xcode: $SELECTED"
+          sudo xcode-select -switch "$SELECTED/Contents/Developer"
+          xcodebuild -version
+          xcrun --sdk iphoneos --show-sdk-version
+          xcrun --sdk macosx --show-sdk-version
+
+      - name: Install XcodeGen
+        if: steps.guard.outputs.skip != 'true'
+        run: |
+          if ! command -v xcodegen >/dev/null 2>&1; then
+            brew install xcodegen
+          fi
+          xcodegen --version
+
+      - name: Resolve release version
+        id: ver
+        if: steps.guard.outputs.skip != 'true'
+        run: |
+          set -euo pipefail
+          PROJ_VER="$(awk '$1 == "MARKETING_VERSION:" { gsub(/"/, "", $2); print $2; exit }' project.yml)"
+          PROJ_BUILD="$(awk '$1 == "CURRENT_PROJECT_VERSION:" { gsub(/"/, "", $2); print $2; exit }' project.yml)"
+          LATEST_TAG="$(git tag --list 'v[0-9]*' --sort=-v:refname | head -n 1 || true)"
+          LATEST_VER="${LATEST_TAG#v}"
+
+          if [[ -n "${{ inputs.version }}" ]]; then
+            VERSION="${{ inputs.version }}"
+            VERSION="${VERSION#v}"
+          elif [[ -z "$LATEST_VER" ]]; then
+            VERSION="$PROJ_VER"
+          elif [[ "$PROJ_VER" != "$LATEST_VER" ]] && ! git rev-parse -q --verify "refs/tags/v${PROJ_VER}" >/dev/null; then
+            VERSION="$PROJ_VER"
+          else
+            if [[ "$LATEST_VER" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+) ]]; then
+              VERSION="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
+            else
+              VERSION="${LATEST_VER}.1"
+            fi
+          fi
+
+          TAG="v${VERSION}"
+          BUILD_NUM="${PROJ_BUILD:-${{ github.run_number }}}"
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "build=${BUILD_NUM}" >> "$GITHUB_OUTPUT"
+          echo "Resolved release version: ${VERSION} (tag: ${TAG}, build: ${BUILD_NUM})"
+
+      - name: Build unsigned IPA & Universal macOS DMG
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          VERSION_OVERRIDE: ${{ steps.ver.outputs.version }}
+          BUILD_NUMBER: ${{ steps.ver.outputs.build }}
+        run: |
+          set -euo pipefail
+          bash scripts/build-release.sh all
+
+      - name: Upload build artifacts to workflow run
+        if: steps.guard.outputs.skip != 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: TailMesh-${{ steps.ver.outputs.tag }}-packages
+          path: |
+            dist/TailMesh-${{ steps.ver.outputs.tag }}.ipa
+            dist/TailMesh-${{ steps.ver.outputs.tag }}-macOS.dmg
+            dist/SHA256SUMS.txt
+          retention-days: 14
+
+      - name: Tag & publish GitHub Release
+        if: steps.guard.outputs.skip != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          VERSION="${{ steps.ver.outputs.version }}"
+          TAG="${{ steps.ver.outputs.tag }}"
+          NOTES_FILE="$RUNNER_TEMP/release-notes.md"
+
+          python3 scripts/extract-release-notes.py \
+            --version "$VERSION" \
+            --repo "${{ github.repository }}" \
+            --dist-dir "dist" \
+            --root "." \
+            --output "$NOTES_FILE"
+
+          cat "$NOTES_FILE"
+
+          # Create and push an annotated tag if not already present on remote
+          if ! git rev-parse -q --verify "refs/tags/${TAG}" >/dev/null; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git tag -a "$TAG" -F "$NOTES_FILE" "${GITHUB_SHA}"
+            git push origin "refs/tags/${TAG}"
+          fi
+
+          IPA="dist/TailMesh-${TAG}.ipa"
+          DMG="dist/TailMesh-${TAG}-macOS.dmg"
+          SUMS="dist/SHA256SUMS.txt"
+
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release edit "$TAG" \
+              --title "TailMesh ${TAG}" \
+              --notes-file "$NOTES_FILE" \
+              --latest
+            gh release upload "$TAG" "$IPA" "$DMG" "$SUMS" --clobber
+          else
+            gh release create "$TAG" \
+              "$IPA" "$DMG" "$SUMS" \
+              --title "TailMesh ${TAG}" \
+              --notes-file "$NOTES_FILE" \
+              --verify-tag \
+              --latest
+          fi
