@@ -1,0 +1,74 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "NSFaceIDUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TailMesh uses Face ID / biometrics to protect your Headscale servers, nodes, and key credentials."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TailMesh 使用 Face ID / 生物识别保护你的 Headscale 服务器、节点与密钥凭证。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TailMesh 使用 Face ID / 生物辨識保護你的 Headscale 伺服器、節點與金鑰憑證。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TailMesh は Headscale サーバー、ノード、およびキー認証情報を保護するために Face ID / 生体認証を使用します。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TailMesh는 Headscale 서버, 노드 및 키 자격 증명을 보호하기 위해 Face ID / 생체 인증을 사용합니다."
+          }
+        }
+      }
+    },
+    "NSLocalNetworkUsageDescription": {
+      "localizations": {
+        "en": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TailMesh requires local network access to connect to internal Headscale servers and measure Tailnet node latency."
+          }
+        },
+        "zh-Hans": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TailMesh 需要访问局域网以连接内网 Headscale 服务器并测量 Tailnet 节点延迟。"
+          }
+        },
+        "zh-Hant": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TailMesh 需要存取區域網路以連線至內網 Headscale 伺服器並測量 Tailnet 節點延遲。"
+          }
+        },
+        "ja": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TailMesh は社内ネットワーク上の Headscale サーバーへの接続や Tailnet ノードの遅延計測のためにローカルネットワークへのアクセスを必要とします。"
+          }
+        },
+        "ko": {
+          "stringUnit": {
+            "state": "translated",
+            "value": "TailMesh는 내부 Headscale 서버에 연결하고 Tailnet 노드 지연 시간을 측정하기 위해 로컬 네트워크 접근 권한이 필요합니다."
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

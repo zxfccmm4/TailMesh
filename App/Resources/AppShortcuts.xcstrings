@@ -1,0 +1,202 @@
+{
+  "sourceLanguage": "en",
+  "strings": {
+    "Approve pending routes in ${applicationName}": {
+      "localizations": {
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Approve pending routes in ${applicationName}",
+              "Approve all routes in ${applicationName}"
+            ]
+          }
+        },
+        "zh-Hans": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "用 ${applicationName} 审批待批路由",
+              "在 ${applicationName} 一键批准全部路由"
+            ]
+          }
+        },
+        "zh-Hant": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "用 ${applicationName} 核准待審路由",
+              "在 ${applicationName} 一鍵核准所有路由"
+            ]
+          }
+        },
+        "ja": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "${applicationName} で承認待ちルートを承認",
+              "${applicationName} ですべてのルートを承認"
+            ]
+          }
+        },
+        "ko": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "${applicationName}에서 승인 대기 라우트 승인",
+              "${applicationName}에서 모든 라우트 승인"
+            ]
+          }
+        }
+      }
+    },
+    "Check Tailnet status in ${applicationName}": {
+      "localizations": {
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Check Tailnet status in ${applicationName}",
+              "Check ${applicationName} status"
+            ]
+          }
+        },
+        "zh-Hans": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "用 ${applicationName} 查询 Tailnet 状态",
+              "查看 ${applicationName} 状态"
+            ]
+          }
+        },
+        "zh-Hant": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "用 ${applicationName} 查詢 Tailnet 狀態",
+              "檢視 ${applicationName} 狀態"
+            ]
+          }
+        },
+        "ja": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "${applicationName} で Tailnet の状態を確認",
+              "${applicationName} のステータスを確認"
+            ]
+          }
+        },
+        "ko": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "${applicationName}에서 Tailnet 상태 확인",
+              "${applicationName} 상태 확인"
+            ]
+          }
+        }
+      }
+    },
+    "Create auth key in ${applicationName}": {
+      "localizations": {
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "Create auth key in ${applicationName}",
+              "Generate auth key in ${applicationName}"
+            ]
+          }
+        },
+        "zh-Hans": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "用 ${applicationName} 创建授权密钥",
+              "在 ${applicationName} 生成预授权密钥"
+            ]
+          }
+        },
+        "zh-Hant": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "用 ${applicationName} 建立授權金鑰",
+              "在 ${applicationName} 產生預授權金鑰"
+            ]
+          }
+        },
+        "ja": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "${applicationName} で認証キーを作成",
+              "${applicationName} で事前認証キーを生成"
+            ]
+          }
+        },
+        "ko": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "${applicationName}에서 인증 키 생성",
+              "${applicationName}에서 사전 인증 키 만들기"
+            ]
+          }
+        }
+      }
+    },
+    "List online nodes in ${applicationName}": {
+      "localizations": {
+        "en": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "List online nodes in ${applicationName}",
+              "Show online nodes in ${applicationName}"
+            ]
+          }
+        },
+        "zh-Hans": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "用 ${applicationName} 列出在线节点",
+              "查看 ${applicationName} 在线设备"
+            ]
+          }
+        },
+        "zh-Hant": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "用 ${applicationName} 列出上線節點",
+              "檢視 ${applicationName} 上線裝置"
+            ]
+          }
+        },
+        "ja": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "${applicationName} でオンラインノードを一覧表示",
+              "${applicationName} のオンラインデバイスを表示"
+            ]
+          }
+        },
+        "ko": {
+          "stringSet": {
+            "state": "translated",
+            "values": [
+              "${applicationName}에서 온라인 노드 목록 보기",
+              "${applicationName} 온라인 기기 표시"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version": "1.0"
+}

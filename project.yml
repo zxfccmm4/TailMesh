@@ -1,0 +1,142 @@
+name: TailMesh
+options:
+  bundleIdPrefix: xyz.2020713
+  developmentLanguage: en
+  knownRegions:
+    - en
+    - zh-Hans
+    - zh-Hant
+    - ja
+    - ko
+  deploymentTarget:
+    iOS: "26.0"
+    macOS: "26.0"
+  xcodeVersion: "26.0"
+  createIntermediateGroups: true
+  defaultConfig: Debug
+
+packages:
+  HeadscaleKit:
+    path: Packages/HeadscaleKit
+  AssistantKit:
+    url: https://github.com/zxfccmm4/AssistantKit.git
+    from: 0.3.0
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    SWIFT_STRICT_CONCURRENCY: complete
+    ENABLE_USER_SCRIPT_SANDBOXING: YES
+    LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+    MARKETING_VERSION: "0.3.0"
+    CURRENT_PROJECT_VERSION: "3"
+
+targets:
+  TailMesh:
+    type: application
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - path: App/Shared
+      - path: App/Resources/Assets.xcassets
+      - path: App/Resources/Localizable.xcstrings
+      - path: App/Resources/InfoPlist.xcstrings
+      - path: App/Resources/AppShortcuts.xcstrings
+    info:
+      path: App/Resources/Info.plist
+      properties:
+        CFBundleDisplayName: TailMesh
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        CFBundleURLTypes:
+          - CFBundleTypeRole: Editor
+            CFBundleURLName: xyz.2020713.headscale
+            CFBundleURLSchemes:
+              - tailmesh
+        LSApplicationCategoryType: public.app-category.developer-tools
+        NSAppTransportSecurity:
+          NSAllowsLocalNetworking: true
+        NSFaceIDUsageDescription: TailMesh uses Face ID / biometrics to protect your Headscale servers, nodes, and key credentials.
+        NSLocalNetworkUsageDescription: TailMesh requires local network access to connect to internal Headscale servers and measure Tailnet node latency.
+        UIApplicationSceneManifest:
+          UIApplicationSupportsMultipleScenes: true
+        UILaunchScreen: {}
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+        UISupportedInterfaceOrientations~ipad:
+          - UIInterfaceOrientationPortrait
+          - UIInterfaceOrientationPortraitUpsideDown
+          - UIInterfaceOrientationLandscapeLeft
+          - UIInterfaceOrientationLandscapeRight
+    entitlements:
+      path: App/Resources/TailMesh.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.network.client: true
+        com.apple.security.application-groups:
+          - group.xyz.2020713.headscale
+    dependencies:
+      - package: HeadscaleKit
+        product: HeadscaleKit
+      - package: AssistantKit
+        product: AssistantKit
+      - package: AssistantKit
+        product: AssistantUI
+      - target: TailMeshWidgets
+        embed: true
+    settings:
+      base:
+        PRODUCT_NAME: TailMesh
+        PRODUCT_BUNDLE_IDENTIFIER: xyz.2020713.headscale
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+
+  TailMeshWidgets:
+    type: app-extension
+    supportedDestinations: [iOS, macOS]
+    sources:
+      - path: Widgets/TailMeshWidget
+    info:
+      path: Widgets/TailMeshWidget/Info.plist
+      properties:
+        CFBundleDisplayName: TailMesh Widgets
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        NSExtension:
+          NSExtensionPointIdentifier: com.apple.widgetkit-extension
+    entitlements:
+      path: Widgets/TailMeshWidget/TailMeshWidgets.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.application-groups:
+          - group.xyz.2020713.headscale
+    dependencies:
+      - package: HeadscaleKit
+        product: HeadscaleKit
+    settings:
+      base:
+        PRODUCT_NAME: TailMeshWidgets
+        PRODUCT_BUNDLE_IDENTIFIER: xyz.2020713.headscale.widgets
+        CODE_SIGN_STYLE: Automatic
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD: NO
+        SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD: NO
+        SKIP_INSTALL: YES
+
+schemes:
+  TailMesh:
+    build:
+      targets:
+        TailMesh: all
+        TailMeshWidgets: all
+    run:
+      config: Debug
+    test:
+      config: Debug
+    archive:
+      config: Release
