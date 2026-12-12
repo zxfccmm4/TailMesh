@@ -27,9 +27,11 @@ struct ServerListSheet: View {
                         ForEach(store.profiles) { profile in
                             let isCurrent = profile.id == store.selectedServerID
                             HStack(spacing: 12) {
-                                Circle()
-                                    .fill(profile.badgeColor.swiftUIColor)
-                                    .frame(width: 10, height: 10)
+                                SettingsIconBadge(
+                                    systemImage: "server.rack",
+                                    tint: profile.badgeColor.swiftUIColor,
+                                    size: 34
+                                )
 
                                 VStack(alignment: .leading, spacing: 3) {
                                     HStack(spacing: 6) {
@@ -122,6 +124,7 @@ struct ServerListSheet: View {
             #if os(iOS)
             .listStyle(.insetGrouped)
             #endif
+            .scrollEdgeEffectStyle(.soft, for: .all)
             .navigationTitle("onboarding.servers.title")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

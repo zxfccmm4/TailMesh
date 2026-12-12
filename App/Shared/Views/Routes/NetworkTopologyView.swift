@@ -55,6 +55,7 @@ struct RouteTopologyCard: View {
     }
 
     @Environment(AppStore.self) private var store
+    @Environment(\.colorScheme) private var colorScheme
     @Namespace private var zoomNamespace
 
     @State private var scope: TopologyScope = .routes
@@ -72,10 +73,12 @@ struct RouteTopologyCard: View {
         VStack(spacing: 0) {
             // Header Strip
             HStack(spacing: 8) {
-                HStack(spacing: 6) {
-                    Circle()
-                        .fill(store.overview?.healthy == false ? Color.red : Color.green)
-                        .frame(width: 7, height: 7)
+                HStack(spacing: 7) {
+                    ControlPlaneLiveDot(
+                        color: store.overview?.healthy == false ? Color.red : Color.green,
+                        isActive: store.overview?.healthy != false,
+                        size: 7.5
+                    )
                     Text("routes.topology.card_title")
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
@@ -89,7 +92,7 @@ struct RouteTopologyCard: View {
                     }
                 }
                 .pickerStyle(.segmented)
-                .frame(maxWidth: 156)
+                .frame(maxWidth: 162)
                 .controlSize(.mini)
 
                 Button {
@@ -98,18 +101,20 @@ struct RouteTopologyCard: View {
                 } label: {
                     Image(systemName: "arrow.up.left.and.arrow.down.right")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 28, height: 28)
-                        .background(AppleSurface.subtleFill, in: Circle())
+                        .foregroundStyle(.primary)
+                        .frame(width: 30, height: 30)
+                        .glassEffect(.regular.interactive(), in: .circle)
                 }
                 .buttonStyle(.plain)
                 .help("routes.topology.fullscreen_help")
             }
             .padding(.horizontal, 14)
             .padding(.top, 12)
-            .padding(.bottom, 8)
+            .padding(.bottom, 9)
 
-            // Crisp Static Interactive Vector Canvas (No 30fps TimelineView in scrolling lists)
+            // Crisp Concentric Static Vector Canvas (Zero 30fps TimelineView in scrolling lists)
+            let innerRadius = AppleRadius.concentric(outer: AppleRadius.hero, inset: 10, minimum: 12)
+            let canvasShape = RoundedRectangle(cornerRadius: innerRadius, style: .continuous)
             TailnetTopologyCanvas(
                 scope: effectiveScope,
                 compact: true,
@@ -117,12 +122,28 @@ struct RouteTopologyCard: View {
                 animateFlows: false,
                 selection: $selection
             )
-            .frame(height: 256)
-            .background(
-                AppleSurface.groupedBackground.opacity(0.55),
-                in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-            )
-            .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+            .frame(height: 280)
+            .background {
+                ZStack {
+                    canvasShape.fill(AppleSurface.groupedBackground.opacity(colorScheme == .dark ? 0.65 : 0.58))
+                    RadialGradient(
+                        colors: [
+                            Color.accentColor.opacity(colorScheme == .dark ? 0.10 : 0.05),
+                            Color.clear
+                        ],
+                        center: .center,
+                        startRadius: 10,
+                        endRadius: 210
+                    )
+                }
+            }
+            .overlay {
+                canvasShape.strokeBorder(
+                    Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.05),
+                    lineWidth: 0.6
+                )
+            }
+            .clipShape(canvasShape)
             .padding(.horizontal, 10)
 
             // Selected Element Quick Bar or Legend
@@ -133,8 +154,8 @@ struct RouteTopologyCard: View {
                         withAnimation(AppleMotion.snappy) { self.selection = nil }
                     }
                 )
-                .padding(.horizontal, 12)
-                .padding(.top, 8)
+                .padding(.horizontal, 10)
+                .padding(.top, 9)
                 .padding(.bottom, 10)
                 .transition(.move(edge: .bottom).combined(with: .opacity))
             } else {
@@ -143,8 +164,8 @@ struct RouteTopologyCard: View {
                     .padding(.vertical, 10)
             }
         }
-        .background(AppleSurface.cardBackground, in: RoundedRectangle(cornerRadius: AppleRadius.card, style: .continuous))
-        .zoomTransitionSource(id: ZoomSource.topologyCard, in: zoomNamespace, cornerRadius: AppleRadius.card)
+        .tailMeshCard(cornerRadius: AppleRadius.hero)
+        .zoomTransitionSource(id: ZoomSource.topologyCard, in: zoomNamespace, cornerRadius: AppleRadius.hero)
         .animation(AppleMotion.smooth, value: selection)
         .animation(AppleMotion.snappy, value: scope)
         .onAppear {
@@ -203,6 +224,7 @@ struct RouteTopologyCard: View {
 struct FullScreenTopologySheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.colorScheme) private var colorScheme
     @Namespace private var glassNamespace
 
     @State private var scope: TopologyScope
@@ -226,7 +248,22 @@ struct FullScreenTopologySheet: View {
                     externalOffset: $panOffset,
                     selection: $selection
                 )
-                .background(AppleSurface.groupedBackground.ignoresSafeArea())
+                .background {
+                    ZStack {
+                        AppleSurface.groupedBackground
+                        RadialGradient(
+                            colors: [
+                                Color.accentColor.opacity(colorScheme == .dark ? 0.14 : 0.06),
+                                Color.teal.opacity(colorScheme == .dark ? 0.06 : 0.03),
+                                Color.clear
+                            ],
+                            center: .center,
+                            startRadius: 20,
+                            endRadius: 420
+                        )
+                    }
+                    .ignoresSafeArea()
+                }
 
                 // Single OS 26 GlassEffectContainer floating HUD (Apple Maps style)
                 GlassEffectContainer(spacing: 12) {
@@ -579,13 +616,20 @@ private struct TailnetTopologyCanvas: View {
                 if edge.dashed {
                     ctx.stroke(
                         wire,
-                        with: .color(edge.color.opacity(0.55 * alphaScale)),
+                        with: .color(edge.color.opacity(0.60 * alphaScale)),
                         style: StrokeStyle(lineWidth: highlighted ? 1.9 : 1.3, lineCap: .round, dash: [4.5, 4])
                     )
                 } else {
+                    if highlighted {
+                        ctx.stroke(
+                            wire,
+                            with: .color(edge.color.opacity(0.14 * alphaScale)),
+                            style: StrokeStyle(lineWidth: 5.5, lineCap: .round)
+                        )
+                    }
                     ctx.stroke(
                         wire,
-                        with: .color(edge.color.opacity(0.36 * alphaScale)),
+                        with: .color(edge.color.opacity(0.48 * alphaScale)),
                         style: StrokeStyle(lineWidth: highlighted ? 2.0 : 1.3, lineCap: .round)
                     )
                 }
@@ -662,9 +706,24 @@ private struct TailnetTopologyCanvas: View {
         } label: {
             ZStack {
                 Circle()
+                    .fill(baseColor.opacity(0.14))
+                    .frame(width: hubDiameter + 12, height: hubDiameter + 12)
+
+                Circle()
                     .fill(baseColor.gradient)
                     .frame(width: hubDiameter, height: hubDiameter)
-                    .shadow(color: baseColor.opacity(0.24), radius: 8, y: 3)
+                    .overlay {
+                        Circle()
+                            .strokeBorder(
+                                LinearGradient(
+                                    colors: [.white.opacity(0.42), .clear],
+                                    startPoint: .top,
+                                    endPoint: .bottom
+                                ),
+                                lineWidth: 1
+                            )
+                    }
+                    .shadow(color: baseColor.opacity(0.30), radius: 10, y: 4)
 
                 Image(systemName: "network")
                     .font(.system(size: compact ? 18 : 22, weight: .semibold))
@@ -740,13 +799,16 @@ private struct TailnetTopologyCanvas: View {
             }
             .frame(width: iconSize, height: iconSize)
             .overlay(alignment: .top) {
-                VStack(spacing: 1) {
+                VStack(spacing: 1.5) {
                     Text(node.displayName)
-                        .font(.system(size: compact ? 10 : 11, weight: isGateway || isSelected ? .semibold : .medium))
+                        .font(.system(size: compact ? 9.5 : 11, weight: isGateway || isSelected ? .semibold : .medium))
                         .foregroundStyle(node.online ? .primary : .secondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
-                        .frame(width: compact ? (isGateway ? 78 : 66) : 108)
+                        .padding(.horizontal, 5)
+                        .padding(.vertical, 1)
+                        .background(AppleSurface.cardBackground.opacity(0.84), in: Capsule())
+                        .frame(width: compact ? (isGateway ? 78 : 68) : 112)
 
                     if let ip = node.ipv4, case .measured(let ms) = store.latencies[ip], node.online {
                         Text(ms < 10 ? String(format: "%.1fms", ms) : String(format: "%.0fms", ms))
@@ -754,7 +816,7 @@ private struct TailnetTopologyCanvas: View {
                             .foregroundStyle(ms < 50 ? .green : (ms < 140 ? .blue : .orange))
                     }
                 }
-                .fixedSize(horizontal: false, vertical: true)
+                .fixedSize()
                 .offset(y: iconSize + 4)
             }
             .opacity(isDimmed ? 0.32 : 1.0)
@@ -914,8 +976,8 @@ private struct TailnetTopologyCanvas: View {
         let hubX = peerX + peerIconSize / 2 + midSpan * 0.36
         let gwX = peerX + peerIconSize / 2 + midSpan * 0.74
 
-        let topMargin: CGFloat = 42
-        let bottomMargin: CGFloat = 32
+        let topMargin: CGFloat = 44
+        let bottomMargin: CGFloat = 50
         let midY = topMargin + (h - topMargin - bottomMargin) * 0.5
         let hubPoint = CGPoint(x: hubX, y: midY)
 
@@ -1333,7 +1395,7 @@ private struct TopologySelectionBar: View {
                         }
                     }
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.glassProminent)
                 .tint(allApproved ? .secondary : .green)
                 .controlSize(.mini)
                 .disabled(store.isMutating)

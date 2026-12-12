@@ -211,6 +211,7 @@ struct ServerEditorSheet: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollEdgeEffectStyle(.soft, for: .all)
             .animation(AppleMotion.smooth, value: handshakePhase)
             .navigationTitle(
                 isEditing

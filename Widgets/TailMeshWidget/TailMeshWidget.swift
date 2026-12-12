@@ -363,14 +363,14 @@ private struct TailMeshWidgetEntryView: View {
         return GeometryReader { geo in
             ZStack(alignment: .leading) {
                 Capsule()
-                    .fill(Color.primary.opacity(0.08))
+                    .fill(Color.primary.opacity(0.09))
                 Capsule()
                     .fill(Color.green.gradient)
                     .frame(width: max(ratio > 0 ? 6 : 0, geo.size.width * min(1, ratio)))
                     .widgetAccentable()
             }
         }
-        .frame(height: 5)
+        .frame(height: 5.5)
     }
 
     private func widgetNodeRow(_ node: WidgetNodeDigest) -> some View {
@@ -398,18 +398,20 @@ private struct TailMeshWidgetEntryView: View {
     }
 
     private func miniStat(_ label: String, value: String, tint: Color) -> some View {
-        VStack(alignment: .leading, spacing: 2) {
+        let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
+        return VStack(alignment: .leading, spacing: 2) {
             Text(value)
-                .font(.title3.weight(.bold).monospacedDigit())
+                .font(.system(.title3, design: .rounded, weight: .bold).monospacedDigit())
                 .foregroundStyle(tint)
                 .widgetAccentable()
             Text(label)
-                .font(.caption2)
+                .font(.caption2.weight(.medium))
                 .foregroundStyle(.secondary)
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
+        .padding(.horizontal, 9)
+        .padding(.vertical, 7)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.primary.opacity(0.05), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .background(tint.opacity(0.09), in: shape)
+        .overlay(shape.strokeBorder(tint.opacity(0.18), lineWidth: 0.6))
     }
 }

@@ -37,6 +37,7 @@ struct RenameNodeSheet: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollEdgeEffectStyle(.soft, for: .all)
             .navigationTitle(String(localized: "nodes.rename.title", defaultValue: "Rename · \(node.displayName)"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -170,6 +171,7 @@ struct ApproveRoutesSheet: View {
             #if os(iOS)
             .listStyle(.insetGrouped)
             #endif
+            .scrollEdgeEffectStyle(.soft, for: .all)
             .navigationTitle("nodes.action.routes")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -254,6 +256,7 @@ struct EditTagsSheet: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollEdgeEffectStyle(.soft, for: .all)
             .navigationTitle(String(localized: "nodes.tags.title", defaultValue: "Edit Tags · \(node.displayName)"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -357,6 +360,7 @@ struct NodeExpirySheet: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollEdgeEffectStyle(.soft, for: .all)
             .animation(AppleMotion.snappy, value: mode)
             .navigationTitle("nodes.action.manage_expiry")
             #if os(iOS)

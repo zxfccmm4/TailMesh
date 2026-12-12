@@ -21,12 +21,13 @@ struct QRCodeView: View {
                     .resizable()
                     .scaledToFit()
                     .frame(width: size, height: size)
-                    .padding(12)
-                    .background(.white, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+                    .padding(14)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
                     .overlay(
-                        RoundedRectangle(cornerRadius: 16, style: .continuous)
-                            .strokeBorder(.separator.opacity(0.35), lineWidth: 1)
+                        RoundedRectangle(cornerRadius: 20, style: .continuous)
+                            .strokeBorder(.black.opacity(0.08), lineWidth: 0.75)
                     )
+                    .shadow(color: .black.opacity(0.08), radius: 12, y: 4)
             } else {
                 ContentUnavailableView("qr.generation_failed", systemImage: "qrcode")
                     .frame(width: size, height: size)

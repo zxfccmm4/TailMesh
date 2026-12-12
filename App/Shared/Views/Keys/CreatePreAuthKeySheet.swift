@@ -90,12 +90,7 @@ struct CreatePreAuthKeySheet: View {
                                 }
                             }
 
-                            Text(created.key)
-                                .font(.caption.monospaced())
-                                .textSelection(.enabled)
-                                .padding(10)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(AppleSurface.subtleFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            CodeSurfaceCard(content: created.key)
                         }
 
                         VStack(alignment: .leading, spacing: 10) {
@@ -108,12 +103,7 @@ struct CreatePreAuthKeySheet: View {
                                 }
                             }
 
-                            Text(command)
-                                .font(.caption.monospaced())
-                                .textSelection(.enabled)
-                                .padding(10)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(AppleSurface.subtleFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            CodeSurfaceCard(content: command)
                         }
 
                         HStack {
@@ -134,6 +124,7 @@ struct CreatePreAuthKeySheet: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollEdgeEffectStyle(.soft, for: .all)
             .animation(AppleMotion.smooth, value: generatedKey?.id)
             .navigationTitle("keys.create.title")
             #if os(iOS)

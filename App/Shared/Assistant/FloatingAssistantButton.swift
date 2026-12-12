@@ -4,7 +4,6 @@ import SwiftUI
 // MARK: - Native OS 26 Toolbar AI Button & Active Tab Bottom Accessory
 
 /// Clean native Liquid Glass toolbar button for launching the AI Assistant.
-/// Replaces the legacy draggable overlay and per-frame scroll-offset store mutations.
 struct AssistantToolbarButton: View {
     let assistant: AssistantManager
     let action: () -> Void
@@ -22,14 +21,18 @@ struct AssistantToolbarButton: View {
             AppleHaptics.light()
             action()
         } label: {
-            Image(systemName: isStreaming ? "sparkles" : "sparkles")
+            Image(systemName: "sparkles")
                 .symbolEffect(.pulse.byLayer, isActive: isStreaming)
-                .foregroundStyle(isStreaming || hasBackgroundActivity ? Color.accentColor : .primary)
+                .foregroundStyle(
+                    isStreaming || hasBackgroundActivity
+                        ? AnyShapeStyle(AppleSurface.aiIridescentGradient)
+                        : AnyShapeStyle(.primary)
+                )
                 .overlay(alignment: .topTrailing) {
                     if isStreaming || hasBackgroundActivity {
                         Circle()
-                            .fill(isStreaming ? Color.accentColor : Color.orange)
-                            .frame(width: 6, height: 6)
+                            .fill(isStreaming ? Color.purple : Color.orange)
+                            .frame(width: 6.5, height: 6.5)
                             .offset(x: 3, y: -2)
                     }
                 }
@@ -58,9 +61,7 @@ struct AssistantTabAccessoryView: View {
             onTap()
         } label: {
             HStack(spacing: 10) {
-                Image(systemName: "sparkles")
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(Color.accentColor)
+                AIIconBadge(size: 28)
                     .symbolEffect(.pulse.byLayer, isActive: isStreaming)
 
                 VStack(alignment: .leading, spacing: 1) {
@@ -89,8 +90,8 @@ struct AssistantTabAccessoryView: View {
                         .foregroundStyle(.secondary)
                 }
             }
-            .padding(.horizontal, 14)
-            .padding(.vertical, 8)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)

@@ -4,6 +4,17 @@ All notable changes to **TailMesh** are documented in this file.
 
 **English** · [简体中文](./CHANGELOG.zh-CN.md)
 
+## v0.5.0 - 2026-12-13
+
+### Features
+- **Refined Apple iOS 26 / macOS 26 Tahoe Visual Design System**: Introduced a cohesive layered surface system (`TailMeshCard` with adaptive top-lit specular rims and concentric corner geometry), upgraded filter rails across Nodes, Routes, and Credentials to `GlassEffectContainer`-backed interactive Liquid Glass capsules (`GlassFilterRail`), and added live `.navigationSubtitle` status subtitles across all core screens.
+- **Mesh Availability Ring Hero & Contacts-Style Node Inspector**: Upgraded the iOS Nodes overview with a sculptural control-plane hero card featuring a live online-ratio ring gauge, average mesh RTT / exit / pending telemetry chips, and a circular Liquid Glass latency probe control; redesigned `NodeDetailInspector` with an atmospheric status-tinted identity hero, a 4-tile `GlassEffectContainer` quick action bar, and responsive wrapping `FlowTagLayout` pills for approved routes, pending routes, and ACL tags.
+- **Actionable Pending-Routes Callout & Elevated Topology Canvas**: Added an amber tinted one-tap Approve All action card in Routes Center whenever pending routes exist; upgraded `RouteTopologyCard` and `FullScreenTopologySheet` with concentric canvas framing, softly glowing cubic Bézier links, crisp capsule-backed node labels, balanced bottom margins, and ambient depth gradients.
+
+### Improvements
+- **macOS 26 Tahoe Window, Sidebar & Menu Bar Craft**: Configured unified macOS window chrome and generous default sizing, upgraded the split-view sidebar with a server icon switcher and live availability-bar telemetry card, replaced heavy `.bar` chrome with airy Liquid Glass filter headers and ultra-thin status footers, and refined `MacMenuBarView` with capsule search, hover-bordered node cards, and glass action controls.
+- **Credentials Vault, ACL Diff, Onboarding & Widgets Polish**: Upgraded secret and join-command blocks to `CodeSurfaceCard` with smooth blur redaction and framed QR cards, added a gutter divider to the HuJSON diff viewer, introduced deterministic gradient monogram user avatars and an iridescent AI Assistant badge in System Settings, and showcased TailMesh's native `AppLogo` in Onboarding, Privacy Shield, and refreshed Widgets.
+
 ## v0.4.0 - 2026-12-12
 
 ### Features

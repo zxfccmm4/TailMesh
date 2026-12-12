@@ -32,6 +32,17 @@ struct CredentialsHubView: View {
     @State private var preAuthFilter: KeyFilter = .all
     @State private var inspectingCredential: InspectableCredential?
 
+    private var navigationSubtitleText: String {
+        switch selectedTab {
+        case .preAuth:
+            return String(localized: "keys.preauth.footer_count", defaultValue: "\(store.preAuthKeys.count) key records")
+        case .apiKeys:
+            return String(localized: "keys.apikey.footer_count", defaultValue: "\(store.apiKeys.count) API keys")
+        case .oauthClients:
+            return String(localized: "keys.oauth.section_header", defaultValue: "OAuth 2.0 Clients (\(store.oauthClients.count))")
+        }
+    }
+
     var body: some View {
         Group {
             #if os(macOS)
@@ -41,6 +52,7 @@ struct CredentialsHubView: View {
             #endif
         }
         .navigationTitle("nav.tab.keys")
+        .navigationSubtitle(navigationSubtitleText)
         .sheet(isPresented: $showCreateAPIKey) {
             CreateAPIKeySheet()
                 .environment(store)
@@ -212,38 +224,35 @@ struct CredentialsHubView: View {
             .sorted { (Int($0.id) ?? 0) > (Int($1.id) ?? 0) }
 
         Section {
-            ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 8) {
-                    AppleFilterChip(
-                        title: KeyFilter.all.title,
-                        count: all,
-                        isSelected: preAuthFilter == .all
-                    ) { preAuthFilter = .all }
+            GlassFilterRail {
+                AppleFilterChip(
+                    title: KeyFilter.all.title,
+                    count: all,
+                    isSelected: preAuthFilter == .all
+                ) { preAuthFilter = .all }
 
-                    AppleFilterChip(
-                        title: KeyFilter.active.title,
-                        count: active,
-                        dotColor: .green,
-                        isSelected: preAuthFilter == .active
-                    ) { preAuthFilter = (preAuthFilter == .active) ? .all : .active }
+                AppleFilterChip(
+                    title: KeyFilter.active.title,
+                    count: active,
+                    dotColor: .green,
+                    isSelected: preAuthFilter == .active
+                ) { preAuthFilter = (preAuthFilter == .active) ? .all : .active }
 
-                    AppleFilterChip(
-                        title: KeyFilter.used.title,
-                        count: used,
-                        dotColor: .secondary,
-                        isSelected: preAuthFilter == .used
-                    ) { preAuthFilter = (preAuthFilter == .used) ? .all : .used }
+                AppleFilterChip(
+                    title: KeyFilter.used.title,
+                    count: used,
+                    dotColor: .secondary,
+                    isSelected: preAuthFilter == .used
+                ) { preAuthFilter = (preAuthFilter == .used) ? .all : .used }
 
-                    AppleFilterChip(
-                        title: KeyFilter.expired.title,
-                        count: expired,
-                        dotColor: .red,
-                        isSelected: preAuthFilter == .expired
-                    ) { preAuthFilter = (preAuthFilter == .expired) ? .all : .expired }
-                }
-                .padding(.horizontal, 1)
+                AppleFilterChip(
+                    title: KeyFilter.expired.title,
+                    count: expired,
+                    dotColor: .red,
+                    isSelected: preAuthFilter == .expired
+                ) { preAuthFilter = (preAuthFilter == .expired) ? .all : .expired }
             }
-            .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0))
+            .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
             .listRowBackground(Color.clear)
         }
 
@@ -556,14 +565,14 @@ struct CredentialsHubView: View {
                     Label("keys.hub.device_approval", systemImage: "person.badge.key")
                         .font(.caption.weight(.medium))
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.glass)
                 .controlSize(.small)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .background(.bar)
 
             Divider()
+                .opacity(0.6)
 
             switch selectedTab {
             case .preAuth:
@@ -685,6 +694,9 @@ private struct APIKeysSectionView: View {
                 }
             }
 
+            Divider()
+                .opacity(0.5)
+
             HStack {
                 Text(String(localized: "keys.apikey.footer_count", defaultValue: "\(sortedKeys.count) API keys"))
                 Spacer()
@@ -694,7 +706,7 @@ private struct APIKeysSectionView: View {
             .foregroundStyle(.secondary)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
-            .background(.bar)
+            .background(.ultraThinMaterial)
         }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
@@ -917,12 +929,7 @@ private struct CreateAPIKeySheet: View {
                                 }
                             }
 
-                            Text(secret)
-                                .font(.caption.monospaced())
-                                .textSelection(.enabled)
-                                .padding(10)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(AppleSurface.subtleFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                            CodeSurfaceCard(content: secret)
                         }
                         .padding(.vertical, 2)
                     }
@@ -930,6 +937,7 @@ private struct CreateAPIKeySheet: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollEdgeEffectStyle(.soft, for: .all)
             .animation(AppleMotion.smooth, value: createdSecret != nil)
             .navigationTitle("keys.apikey.new_button")
             #if os(iOS)
@@ -1047,12 +1055,7 @@ private struct CreateOAuthClientSheet: View {
                                     store.copyToClipboard(secret, label: "OAuth Client Secret")
                                 }
                             }
-                            Text(secret)
-                                .font(.caption.monospaced())
-                                .textSelection(.enabled)
-                                .padding(8)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(AppleSurface.subtleFill, in: RoundedRectangle(cornerRadius: 8))
+                            CodeSurfaceCard(content: secret)
                         }
 
                         VStack(alignment: .leading, spacing: 8) {
@@ -1064,18 +1067,14 @@ private struct CreateOAuthClientSheet: View {
                                     store.copyToClipboard(tsAuthKey, label: "tskey-client AuthKey")
                                 }
                             }
-                            Text(tsAuthKey)
-                                .font(.caption2.monospaced())
-                                .textSelection(.enabled)
-                                .padding(8)
-                                .frame(maxWidth: .infinity, alignment: .leading)
-                                .background(AppleSurface.subtleFill, in: RoundedRectangle(cornerRadius: 8))
+                            CodeSurfaceCard(content: tsAuthKey)
                         }
                     }
                     .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
             }
             .formStyle(.grouped)
+            .scrollEdgeEffectStyle(.soft, for: .all)
             .animation(AppleMotion.smooth, value: createdClient != nil)
             .navigationTitle("keys.oauth.new_button")
             #if os(iOS)

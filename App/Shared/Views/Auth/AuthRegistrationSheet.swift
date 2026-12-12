@@ -160,6 +160,7 @@ struct AuthRegistrationSheet: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollEdgeEffectStyle(.soft, for: .all)
             .animation(AppleMotion.smooth, value: mode)
             .animation(AppleMotion.smooth, value: isSubmitting)
             .animation(AppleMotion.smooth, value: registeredNode?.id)
@@ -180,7 +181,7 @@ struct AuthRegistrationSheet: View {
                         ) {
                             Task { await performRegister() }
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.glassProminent)
                         .disabled(isSubmitting || authToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || selectedUserID.isEmpty)
                     } else {
                         Button("auth.reject", role: .destructive) {
@@ -191,7 +192,7 @@ struct AuthRegistrationSheet: View {
                         Button("auth.approve") {
                             Task { await performDecision(approve: true) }
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.glassProminent)
                         .disabled(isSubmitting || authToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 }

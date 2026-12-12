@@ -55,6 +55,11 @@ struct RoutesCenterView: View {
         }
     }
 
+    private var navigationSubtitleText: String {
+        let approved = store.routeEntries.filter(\.isApproved).count
+        return String(localized: "routes.ios_section_header", defaultValue: "\(filter.title) (\(entries.count) · \(approved) active)")
+    }
+
     var body: some View {
         Group {
             #if os(macOS)
@@ -64,6 +69,7 @@ struct RoutesCenterView: View {
             #endif
         }
         .navigationTitle("nav.tab.routes")
+        .navigationSubtitle(navigationSubtitleText)
         .searchable(text: $searchText, prompt: "routes.search.prompt")
         .sheet(isPresented: $showFullTopology) {
             FullScreenTopologySheet()
@@ -156,42 +162,84 @@ struct RoutesCenterView: View {
         }
     }
 
-    // MARK: - iOS 26 Native InsetGrouped Layout (Calm Static Preview + Single Filter Rail)
+    // MARK: - Actionable Pending Approval Callout
+
+    private var pendingRoutesActionCard: some View {
+        let pendingSummary = store.routeEntries
+            .filter(\.isPending)
+            .prefix(2)
+            .map { "\($0.prefix) · \($0.nodeName)" }
+            .joined(separator: ", ")
+
+        return HStack(spacing: 12) {
+            SettingsIconBadge(systemImage: "exclamationmark.triangle.fill", tint: .orange, size: 32)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(String(localized: "menubar.pending_routes_banner", defaultValue: "\(store.pendingRouteCount) pending routes"))
+                    .font(.subheadline.weight(.semibold))
+                if !pendingSummary.isEmpty {
+                    Text(pendingSummary)
+                        .font(.caption.monospaced())
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
+                }
+            }
+            Spacer(minLength: 6)
+            Button("menubar.approve_all") {
+                AppleHaptics.success()
+                Task { await store.approveAllPendingRoutes() }
+            }
+            .buttonStyle(.glassProminent)
+            .tint(.orange)
+            .controlSize(.small)
+            .disabled(store.isMutating)
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
+        .tailMeshCard(cornerRadius: AppleRadius.card, tint: .orange)
+    }
+
+    // MARK: - iOS 26 Native InsetGrouped Layout (Sculpted Topology + Liquid Glass Filter Rail)
 
     #if os(iOS)
     private var iOSContent: some View {
         let approved = store.routeEntries.filter(\.isApproved).count
 
         return List {
-            // 1. Calm Static Vector Topology Preview (Zero background TimelineView)
+            // 1. Sculpted Vector Topology Card (Zero background TimelineView)
             Section {
                 RouteTopologyCard()
                     .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 4, trailing: 0))
                     .listRowBackground(Color.clear)
             }
 
-            // 2. Single Filter Chip Rail (Replaces redundant KPI tiles + Segmented picker)
+            // 2. Actionable Pending Approval Banner (Only when pending routes exist)
+            if store.pendingRouteCount > 0 {
+                Section {
+                    pendingRoutesActionCard
+                        .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0))
+                        .listRowBackground(Color.clear)
+                }
+            }
+
+            // 3. Liquid Glass Filter Rail
             Section {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(RouteFilter.allCases) { item in
-                            AppleFilterChip(
-                                title: item.title,
-                                count: count(for: item),
-                                dotColor: item.dotColor,
-                                isSelected: filter == item
-                            ) {
-                                filter = (filter == item && item != .all) ? .all : item
-                            }
+                GlassFilterRail {
+                    ForEach(RouteFilter.allCases) { item in
+                        AppleFilterChip(
+                            title: item.title,
+                            count: count(for: item),
+                            dotColor: item.dotColor,
+                            isSelected: filter == item
+                        ) {
+                            filter = (filter == item && item != .all) ? .all : item
                         }
                     }
-                    .padding(.horizontal, 1)
                 }
-                .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0))
+                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                 .listRowBackground(Color.clear)
             }
 
-            // 3. Clean Route Entries
+            // 4. Clean Route Entries
             Section {
                 if entries.isEmpty {
                     ContentUnavailableView(
@@ -225,18 +273,22 @@ struct RoutesCenterView: View {
             SettingsIconBadge(
                 systemImage: entry.isExitRoute ? "globe" : "point.3.connected.trianglepath.dotted",
                 tint: entry.isPending ? .orange : (entry.isApproved ? (entry.isExitRoute ? .blue : .green) : .gray),
-                size: 32
+                size: 34
             )
 
-            VStack(alignment: .leading, spacing: 3) {
-                HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 3.5) {
+                HStack(spacing: 5) {
                     Text(entry.prefix)
-                        .font(.body.monospaced().weight(.semibold))
+                        .font(.subheadline.monospaced().weight(.semibold))
                         .lineLimit(1)
+                        .minimumScaleFactor(0.86)
+                        .layoutPriority(1)
                     if entry.isPending {
                         BadgePill(text: String(localized: "routes.badge.pending_short", defaultValue: "Pending"), tone: .warning)
+                            .fixedSize()
                     } else if entry.isExitRoute {
                         BadgePill(text: String(localized: "common.exit", defaultValue: "Exit"), tone: .accent)
+                            .fixedSize()
                     }
                 }
 
@@ -262,7 +314,7 @@ struct RoutesCenterView: View {
             .tint(.green)
             .disabled(store.isMutating)
         }
-        .padding(.vertical, 3)
+        .padding(.vertical, 4)
         .swipeActions(edge: .leading, allowsFullSwipe: true) {
             Button {
                 store.copyToClipboard(entry.prefix, label: entry.prefix)
@@ -274,7 +326,7 @@ struct RoutesCenterView: View {
     }
     #endif
 
-    // MARK: - macOS 26 Tahoe Collapsible Topology + Compact Filter Bar + Table
+    // MARK: - macOS 26 Tahoe Collapsible Topology + Liquid Glass Filter Bar + Table
 
     #if os(macOS)
     private var macOSContent: some View {
@@ -287,33 +339,40 @@ struct RoutesCenterView: View {
                     .padding(.top, 12)
                     .padding(.bottom, 10)
                     .transition(.opacity.combined(with: .move(edge: .top)))
-
-                Divider()
             }
 
-            HStack(spacing: 8) {
-                ForEach(RouteFilter.allCases) { item in
-                    AppleFilterChip(
-                        title: item.title,
-                        count: count(for: item),
-                        dotColor: item.dotColor,
-                        isSelected: filter == item
-                    ) {
-                        filter = (filter == item && item != .all) ? .all : item
+            if store.pendingRouteCount > 0 {
+                pendingRoutesActionCard
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 8)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
+            }
+
+            HStack(spacing: 10) {
+                GlassFilterRail(spacing: 7) {
+                    ForEach(RouteFilter.allCases) { item in
+                        AppleFilterChip(
+                            title: item.title,
+                            count: count(for: item),
+                            dotColor: item.dotColor,
+                            isSelected: filter == item
+                        ) {
+                            filter = (filter == item && item != .all) ? .all : item
+                        }
                     }
                 }
 
                 Spacer()
 
                 Text(String(localized: "routes.ios_section_header", defaultValue: "\(filter.title) (\(entries.count) · \(approved) active)"))
-                    .font(.caption.monospacedDigit())
+                    .font(.caption.monospacedDigit().weight(.medium))
                     .foregroundStyle(.secondary)
             }
             .padding(.horizontal, 16)
-            .padding(.vertical, 10)
-            .background(.bar)
+            .padding(.vertical, 9)
 
             Divider()
+                .opacity(0.6)
 
             if entries.isEmpty {
                 ContentUnavailableView(
@@ -332,6 +391,11 @@ struct RoutesCenterView: View {
                 Table(entries) {
                     TableColumn("routes.col.prefix") { entry in
                         HStack(spacing: 8) {
+                            SettingsIconBadge(
+                                systemImage: entry.isExitRoute ? "globe" : "point.3.connected.trianglepath.dotted",
+                                tint: entry.isPending ? .orange : (entry.isApproved ? (entry.isExitRoute ? .blue : .green) : .gray),
+                                size: 24
+                            )
                             Text(entry.prefix)
                                 .font(.body.monospaced().weight(.semibold))
                             if entry.isExitRoute {
@@ -341,13 +405,14 @@ struct RoutesCenterView: View {
                                 )
                             }
                         }
+                        .padding(.vertical, 2)
                     }
-                    .width(min: 180, ideal: 230)
+                    .width(min: 190, ideal: 240)
 
                     TableColumn("routes.col.node") { entry in
                         HStack(spacing: 8) {
-                            NodeStatusDot(status: entry.nodeOnline ? .online : .offline, size: 7)
-                            VStack(alignment: .leading, spacing: 1) {
+                            NodeStatusDot(status: entry.nodeOnline ? .online : .offline, size: 7.5)
+                            VStack(alignment: .leading, spacing: 1.5) {
                                 Text(entry.nodeName)
                                     .font(.callout.weight(.medium))
                                 if let ip = entry.nodeIPv4 {
@@ -375,7 +440,7 @@ struct RoutesCenterView: View {
                             tone: entry.isApproved ? .success : .warning
                         )
                     }
-                    .width(min: 76, ideal: 90)
+                    .width(min: 76, ideal: 92)
 
                     TableColumn("routes.col.enable_forwarding") { entry in
                         Toggle("", isOn: Binding(
@@ -393,6 +458,7 @@ struct RoutesCenterView: View {
                 }
             }
         }
+        .animation(AppleMotion.smooth, value: store.pendingRouteCount)
     }
     #endif
 

@@ -113,6 +113,7 @@ struct NodeIconPickerSheet: View {
                     .padding(16)
                 }
                 .background(AppleSurface.groupedBackground.ignoresSafeArea())
+                .scrollEdgeEffectStyle(.soft, for: .all)
             }
             .animation(AppleMotion.snappy, value: sourceTab)
             .animation(AppleMotion.snappy, value: selectedTint)
@@ -137,7 +138,7 @@ struct NodeIconPickerSheet: View {
                     Button("common.apply") {
                         applySelection()
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.glassProminent)
                     .disabled(draftAssignment == nil)
                 }
             }
@@ -257,7 +258,7 @@ struct NodeIconPickerSheet: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 9)
-            .background(AppleSurface.cardBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .tailMeshCard(cornerRadius: AppleRadius.control)
 
             if filteredCategories.isEmpty {
                 ContentUnavailableView(
@@ -324,7 +325,7 @@ struct NodeIconPickerSheet: View {
                         }
                     }
                     .padding(14)
-                    .background(AppleSurface.cardBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .tailMeshCard(cornerRadius: AppleRadius.card)
                 }
             }
         }
@@ -379,7 +380,7 @@ struct NodeIconPickerSheet: View {
                 }
             }
             .padding(14)
-            .background(AppleSurface.cardBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .tailMeshCard(cornerRadius: AppleRadius.card)
 
             // Custom SF Symbol Name Input + Search
             VStack(alignment: .leading, spacing: 10) {
@@ -432,7 +433,7 @@ struct NodeIconPickerSheet: View {
                 }
             }
             .padding(14)
-            .background(AppleSurface.cardBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+            .tailMeshCard(cornerRadius: AppleRadius.card)
 
             // Curated SF Symbol Categories
             let query = symbolSearch.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -481,7 +482,7 @@ struct NodeIconPickerSheet: View {
                         }
                     }
                     .padding(14)
-                    .background(AppleSurface.cardBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .tailMeshCard(cornerRadius: AppleRadius.card)
                 }
             }
         }
@@ -682,7 +683,7 @@ struct NodeIconPickerSheet: View {
                 .foregroundStyle(.secondary)
         }
         .padding(14)
-        .background(AppleSurface.cardBackground, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .tailMeshCard(cornerRadius: AppleRadius.card)
     }
 
     // MARK: - Actions & Initialization

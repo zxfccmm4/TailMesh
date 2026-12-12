@@ -34,6 +34,17 @@ struct SystemAndUsersView: View {
         return map
     }
 
+    private var navigationSubtitleText: String {
+        var parts: [String] = []
+        if let name = store.selectedProfile?.name, !name.isEmpty {
+            parts.append(name)
+        }
+        if let ver = store.overview?.version?.displayVersion, !ver.isEmpty {
+            parts.append(ver)
+        }
+        return parts.joined(separator: " · ")
+    }
+
     var body: some View {
         Group {
             #if os(iOS)
@@ -62,9 +73,11 @@ struct SystemAndUsersView: View {
                 aboutSection
             }
             .formStyle(.grouped)
+            .scrollEdgeEffectStyle(.soft, for: .all)
             #endif
         }
         .navigationTitle("nav.tab.system")
+        .navigationSubtitle(navigationSubtitleText)
         #if DEBUG
         .navigationDestination(isPresented: $debugPushAbout) {
             TailMeshAboutView()
@@ -154,24 +167,33 @@ struct SystemAndUsersView: View {
         let domain = store.effectiveMagicDNSDomain ?? unconfiguredText
 
         Section("system.section.control_plane") {
-            VStack(spacing: 8) {
-                HStack(spacing: 12) {
-                    SettingsIconBadge(
-                        systemImage: healthy ? "checkmark.shield.fill" : "exclamationmark.triangle.fill",
-                        tint: ov == nil ? .gray : (healthy ? .green : .red),
-                        size: 36
+            VStack(spacing: 10) {
+                HStack(spacing: 13) {
+                    MeshAvailabilityRing(
+                        online: store.onlineNodeCount,
+                        total: store.nodes.count,
+                        healthy: ov == nil ? true : healthy,
+                        size: 46,
+                        lineWidth: 4.8
                     )
 
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text(
-                            ov == nil
-                                ? String(localized: "system.overview.waiting", defaultValue: "Awaiting health check")
-                                : (healthy
-                                    ? String(localized: "nodes.status.control_plane_healthy", defaultValue: "Control plane running normally")
-                                    : String(localized: "nodes.status.control_plane_unhealthy", defaultValue: "Control plane connection issue"))
-                        )
-                        .font(.headline)
-                        .lineLimit(1)
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 6) {
+                            ControlPlaneLiveDot(
+                                color: ov == nil ? .secondary : (healthy ? .green : .red),
+                                isActive: healthy,
+                                size: 7
+                            )
+                            Text(
+                                ov == nil
+                                    ? String(localized: "system.overview.waiting", defaultValue: "Awaiting health check")
+                                    : (healthy
+                                        ? String(localized: "nodes.status.control_plane_healthy", defaultValue: "Control plane running normally")
+                                        : String(localized: "nodes.status.control_plane_unhealthy", defaultValue: "Control plane connection issue"))
+                            )
+                            .font(.headline)
+                            .lineLimit(1)
+                        }
 
                         Text(
                             ov?.databaseConnected == true
@@ -183,19 +205,10 @@ struct SystemAndUsersView: View {
                         .lineLimit(1)
                     }
 
-                    Spacer()
+                    Spacer(minLength: 4)
 
-                    HStack(spacing: 8) {
-                        if let ver = ov?.version?.displayVersion {
-                            Text(ver)
-                                .font(.caption.monospaced())
-                                .foregroundStyle(.secondary)
-                        }
-                        ControlPlaneLiveDot(
-                            color: ov == nil ? .secondary : (healthy ? .green : .red),
-                            isActive: healthy,
-                            size: 8
-                        )
+                    if let ver = ov?.version?.displayVersion {
+                        BadgePill(text: ver, tone: .neutral, monospaced: true)
                     }
                 }
 
@@ -204,7 +217,7 @@ struct SystemAndUsersView: View {
                         .transition(.opacity)
                 }
             }
-            .padding(.vertical, 3)
+            .padding(.vertical, 4)
 
             if let ver = ov?.version {
                 let runtime = [ver.goVersion, ver.arch].compactMap { $0 }.joined(separator: " · ")
@@ -250,7 +263,7 @@ struct SystemAndUsersView: View {
                 #endif
             } label: {
                 HStack(spacing: 12) {
-                    SettingsIconBadge(systemImage: "sparkles", tint: .purple, size: 32)
+                    AIIconBadge(size: 34)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("menu.ai_assistant")
                             .font(.body.weight(.semibold))
@@ -504,14 +517,7 @@ struct SystemAndUsersView: View {
                     let kc = keyCountsByUserID[user.id] ?? 0
 
                     HStack(spacing: 12) {
-                        Circle()
-                            .fill(Color.accentColor.opacity(0.15))
-                            .frame(width: 34, height: 34)
-                            .overlay {
-                                Text(String(user.primaryLabel.prefix(1)).uppercased())
-                                    .font(.subheadline.weight(.bold))
-                                    .foregroundStyle(Color.accentColor)
-                            }
+                        UserMonogramAvatar(name: user.primaryLabel, size: 36)
 
                         VStack(alignment: .leading, spacing: 2) {
                             HStack(spacing: 6) {
@@ -709,6 +715,7 @@ private struct CreateUserSheet: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollEdgeEffectStyle(.soft, for: .all)
             .navigationTitle("system.users.new_user")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -779,6 +786,7 @@ private struct RenameUserSheet: View {
                 }
             }
             .formStyle(.grouped)
+            .scrollEdgeEffectStyle(.soft, for: .all)
             .navigationTitle(String(localized: "system.users.rename.title", defaultValue: "Rename User · \(user.name)"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

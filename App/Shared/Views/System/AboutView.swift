@@ -45,6 +45,7 @@ struct TailMeshAboutView: View {
                 aboutSections
             }
             .listStyle(.insetGrouped)
+            .scrollEdgeEffectStyle(.soft, for: .all)
             .navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden, for: .tabBar)
             #else
@@ -52,6 +53,7 @@ struct TailMeshAboutView: View {
                 aboutSections
             }
             .formStyle(.grouped)
+            .scrollEdgeEffectStyle(.soft, for: .all)
             #endif
         }
         .navigationTitle("about.title")
@@ -388,14 +390,11 @@ private struct TailMeshAboutHeaderView: View {
                             .foregroundStyle(.green)
                     }
                 }
-                .padding(.horizontal, 13)
-                .padding(.vertical, 6)
-                .background(AppleSurface.cardBackground, in: Capsule())
-                .overlay(
-                    Capsule().strokeBorder(
-                        copiedVersion ? Color.green.opacity(0.45) : Color.primary.opacity(colorScheme == .dark ? 0.12 : 0.08),
-                        lineWidth: 0.6
-                    )
+                .padding(.horizontal, 14)
+                .padding(.vertical, 7)
+                .glassEffect(
+                    copiedVersion ? .regular.tint(.green.opacity(0.18)).interactive() : .regular.interactive(),
+                    in: .capsule
                 )
             }
             .buttonStyle(.plain)
@@ -731,16 +730,17 @@ private struct TailMeshWhatsNewSheet: View {
                             }
                         }
                     }
-                    .padding(18)
-                    .background(AppleSurface.cardBackground, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                    .padding(20)
+                    .tailMeshCard(cornerRadius: AppleRadius.hero)
                 }
                 .padding(20)
             }
             .background(AppleSurface.groupedBackground.ignoresSafeArea())
+            .scrollEdgeEffectStyle(.soft, for: .all)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("about.whats_new.get_started") { dismiss() }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.glassProminent)
                 }
             }
         }

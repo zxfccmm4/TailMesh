@@ -43,10 +43,10 @@ struct PreAuthKeysView: View {
         VStack(spacing: 0) {
             filterStrip
                 .padding(.horizontal, 16)
-                .padding(.vertical, 10)
-                .background(.bar)
+                .padding(.vertical, 9)
 
             Divider()
+                .opacity(0.6)
 
             if filteredKeys.isEmpty {
                 ContentUnavailableView(
@@ -113,7 +113,7 @@ struct PreAuthKeysView: View {
     }
 
     private var filterStrip: some View {
-        HStack(spacing: 8) {
+        GlassFilterRail(spacing: 7) {
             ForEach(KeyFilter.allCases) { item in
                 let dot: Color? = {
                     switch item {
@@ -132,7 +132,6 @@ struct PreAuthKeysView: View {
                     filter = (filter == item && item != .all) ? .all : item
                 }
             }
-            Spacer()
         }
     }
 
@@ -251,16 +250,20 @@ struct PreAuthKeysView: View {
     #endif
 
     private var footerNotice: some View {
-        HStack {
-            Text(String(localized: "keys.preauth.footer_count", defaultValue: "\(filteredKeys.count) key records"))
-            Spacer()
-            Text("keys.preauth.footer_mac_hint")
+        VStack(spacing: 0) {
+            Divider()
+                .opacity(0.5)
+            HStack {
+                Text(String(localized: "keys.preauth.footer_count", defaultValue: "\(filteredKeys.count) key records"))
+                Spacer()
+                Text("keys.preauth.footer_mac_hint")
+            }
+            .font(.caption)
+            .foregroundStyle(.secondary)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 8)
+            .background(.ultraThinMaterial)
         }
-        .font(.caption)
-        .foregroundStyle(.secondary)
-        .padding(.horizontal, 16)
-        .padding(.vertical, 8)
-        .background(.bar)
     }
 
     private func count(for filter: KeyFilter) -> Int {

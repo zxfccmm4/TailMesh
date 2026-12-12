@@ -52,6 +52,14 @@ struct PolicyEditorView: View {
         draftPolicy.isEmpty ? 0 : draftPolicy.components(separatedBy: .newlines).count
     }
 
+    private var navigationSubtitleText: String {
+        let serverName = store.selectedProfile?.name ?? "Headscale"
+        if hasUnsavedChanges {
+            return "\(serverName) · +\(diffResult.addedCount) / -\(diffResult.removedCount)"
+        }
+        return "\(serverName) · \(String(localized: "policy.badge.synced", defaultValue: "Synced"))"
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             #if os(iOS)
@@ -61,6 +69,7 @@ struct PolicyEditorView: View {
             #endif
         }
         .navigationTitle("nav.tab.policy")
+        .navigationSubtitle(navigationSubtitleText)
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button {
@@ -117,7 +126,7 @@ struct PolicyEditorView: View {
                     } label: {
                         Label("policy.toolbar.publish", systemImage: "paperplane.fill")
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.glassProminent)
                     .disabled(isPublishing || !hasUnsavedChanges)
                 }
             }
@@ -249,7 +258,7 @@ struct PolicyEditorView: View {
                 }
             }
             .padding(14)
-            .background(AppleSurface.cardBackground, in: RoundedRectangle(cornerRadius: AppleRadius.card, style: .continuous))
+            .tailMeshCard(cornerRadius: AppleRadius.hero)
             .padding(.horizontal, 16)
             .padding(.top, 8)
 
@@ -310,7 +319,7 @@ struct PolicyEditorView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(AppleSurface.cardBackground, in: RoundedRectangle(cornerRadius: AppleRadius.card, style: .continuous))
+            .tailMeshCard(cornerRadius: AppleRadius.hero)
             .padding(.horizontal, 16)
             .padding(.bottom, 12)
         }
@@ -408,9 +417,9 @@ struct PolicyEditorView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .background(.bar)
 
             Divider()
+                .opacity(0.6)
 
             if store.isLoadingPolicy && draftPolicy.isEmpty {
                 ProgressView("policy.loading")
@@ -574,6 +583,10 @@ struct PolicyDiffScrollView: View {
                             Text(line.newLineNumber.map(String.init) ?? "")
                                 .frame(width: 30, alignment: .trailing)
                                 .foregroundStyle(.tertiary)
+                            Rectangle()
+                                .fill(AppleSurface.separator.opacity(0.4))
+                                .frame(width: 0.75)
+                                .padding(.vertical, -2)
                             Text(prefixSymbol(for: line.kind))
                                 .frame(width: 14, alignment: .center)
                                 .foregroundStyle(accentColor(for: line.kind))
@@ -583,7 +596,7 @@ struct PolicyDiffScrollView: View {
                         }
                         .font(.system(.caption, design: .monospaced))
                         .padding(.horizontal, 12)
-                        .padding(.vertical, 2)
+                        .padding(.vertical, 2.5)
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .background(backgroundColor(for: line.kind))
                     }
@@ -676,7 +689,7 @@ private struct PublishPolicyConfirmSheet: View {
                     ) {
                         onConfirm()
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.glassProminent)
                     .disabled(isPublishing)
                 }
             }

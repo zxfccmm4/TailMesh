@@ -139,36 +139,15 @@ struct RootNavigationView: View {
 
                 if let ov = store.overview {
                     Section("nav.sidebar.current_instance") {
-                        VStack(alignment: .leading, spacing: 5) {
-                            HStack(spacing: 7) {
-                                ControlPlaneLiveDot(
-                                    color: ov.healthy ? .green : .red,
-                                    isActive: ov.healthy,
-                                    size: 7
-                                )
-                                Text(
-                                    ov.healthy
-                                        ? String(localized: "nav.status.healthy", defaultValue: "Control plane healthy")
-                                        : String(localized: "nav.status.unhealthy", defaultValue: "Connection issue")
-                                )
-                                .font(.caption.weight(.medium))
-                                Spacer()
-                                Text(ov.capabilities.generation.rawValue)
-                                    .font(.caption2.monospaced().weight(.semibold))
-                                    .foregroundStyle(Color.accentColor)
-                            }
-                            if let ver = ov.version?.displayVersion {
-                                Text(ver)
-                                    .font(.caption2.monospaced())
-                                    .foregroundStyle(.secondary)
-                            }
-                        }
-                        .padding(.vertical, 2)
+                        sidebarTelemetryCard(overview: ov)
                     }
                 }
             }
             .listStyle(.sidebar)
             .navigationTitle("TailMesh")
+            #if os(macOS)
+            .navigationSplitViewColumnWidth(min: 224, ideal: 248, max: 290)
+            #endif
             .toolbar {
                 ToolbarItem(placement: .primaryAction) {
                     Button {
@@ -184,6 +163,54 @@ struct RootNavigationView: View {
                 sectionView(for: store.activeSection)
             }
         }
+    }
+
+    private func sidebarTelemetryCard(overview ov: HSServerOverview) -> some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 8) {
+                ControlPlaneLiveDot(
+                    color: ov.healthy ? .green : .red,
+                    isActive: ov.healthy,
+                    size: 7.5
+                )
+                Text(
+                    ov.healthy
+                        ? String(localized: "nav.status.healthy", defaultValue: "Control plane healthy")
+                        : String(localized: "nav.status.unhealthy", defaultValue: "Connection issue")
+                )
+                .font(.caption.weight(.semibold))
+                .lineLimit(1)
+                Spacer(minLength: 4)
+                BadgePill(
+                    text: ov.capabilities.generation.rawValue,
+                    tone: .accent,
+                    monospaced: true
+                )
+            }
+
+            VStack(alignment: .leading, spacing: 5) {
+                HStack(alignment: .firstTextBaseline) {
+                    Text(String(localized: "menubar.online_ratio", defaultValue: "\(store.onlineNodeCount)/\(store.nodes.count) online"))
+                        .font(.caption2.monospacedDigit().weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .contentTransition(.numericText())
+                    Spacer()
+                    if let ver = ov.version?.displayVersion {
+                        Text(ver)
+                            .font(.caption2.monospaced())
+                            .foregroundStyle(.tertiary)
+                            .lineLimit(1)
+                    }
+                }
+                MeshAvailabilityBar(
+                    online: store.onlineNodeCount,
+                    total: store.nodes.count,
+                    healthy: ov.healthy,
+                    height: 4.5
+                )
+            }
+        }
+        .padding(.vertical, 4)
     }
 
     // MARK: - iPhone iOS 26 Floating Liquid Glass TabView
@@ -271,13 +298,17 @@ struct RootNavigationView: View {
             } label: {
                 HStack(spacing: 6) {
                     Circle()
-                        .fill((store.selectedProfile?.badgeColor ?? .blue).swiftUIColor)
-                        .frame(width: 8, height: 8)
+                        .fill((store.selectedProfile?.badgeColor ?? .blue).swiftUIColor.gradient)
+                        .frame(width: 9, height: 9)
+                        .overlay {
+                            Circle()
+                                .strokeBorder(Color.white.opacity(0.45), lineWidth: 0.75)
+                        }
                     Text(store.selectedProfile?.name ?? String(localized: "nav.sidebar.server", defaultValue: "Server"))
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
                     Image(systemName: "chevron.down")
-                        .font(.caption2.weight(.semibold))
+                        .font(.caption2.weight(.bold))
                         .foregroundStyle(.secondary)
                 }
                 .fixedSize()
@@ -289,7 +320,8 @@ struct RootNavigationView: View {
     // MARK: - Helpers
 
     private var serverSwitcherRow: some View {
-        Menu {
+        let serverTint = (store.selectedProfile?.badgeColor ?? .blue).swiftUIColor
+        return Menu {
             ForEach(store.profiles) { profile in
                 Button {
                     Task { await store.selectServer(profile.id) }
@@ -315,9 +347,7 @@ struct RootNavigationView: View {
             }
         } label: {
             HStack(spacing: 10) {
-                Circle()
-                    .fill((store.selectedProfile?.badgeColor ?? .blue).swiftUIColor)
-                    .frame(width: 9, height: 9)
+                SettingsIconBadge(systemImage: "server.rack", tint: serverTint, size: 30)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(store.selectedProfile?.name ?? String(localized: "nav.no_server_selected", defaultValue: "No Server Selected"))
                         .font(.subheadline.weight(.semibold))
@@ -328,12 +358,12 @@ struct RootNavigationView: View {
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
-                Spacer()
+                Spacer(minLength: 4)
                 Image(systemName: "chevron.up.chevron.down")
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.tertiary)
             }
-            .padding(.vertical, 4)
+            .padding(.vertical, 3)
         }
         .buttonStyle(.plain)
     }
@@ -343,7 +373,10 @@ struct RootNavigationView: View {
         if store.isOfflineSnapshot {
             HStack(spacing: 10) {
                 Image(systemName: "wifi.slash")
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.orange)
+                    .frame(width: 28, height: 28)
+                    .background(Color.orange.opacity(0.15), in: Circle())
                 VStack(alignment: .leading, spacing: 2) {
                     Text("nav.banner.offline_snapshot")
                         .font(.caption.weight(.semibold))
@@ -358,17 +391,23 @@ struct RootNavigationView: View {
                 Button("common.retry") {
                     Task { await store.refreshAll(silent: false) }
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.glass)
                 .controlSize(.small)
             }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .glassEffect(.regular.tint(.orange.opacity(0.14)), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .background(Color.orange.opacity(0.12))
+            .padding(.top, 8)
+            .padding(.bottom, 4)
             .transition(.move(edge: .top).combined(with: .opacity))
         } else if let err = store.lastError, store.nodes.isEmpty, !store.isLoading {
             HStack(spacing: 10) {
                 Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.subheadline.weight(.semibold))
                     .foregroundStyle(.red)
+                    .frame(width: 28, height: 28)
+                    .background(Color.red.opacity(0.15), in: Circle())
                 Text(err)
                     .font(.caption)
                     .lineLimit(2)
@@ -376,12 +415,15 @@ struct RootNavigationView: View {
                 Button("common.retry") {
                     Task { await store.refreshAll(silent: false) }
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.glass)
                 .controlSize(.small)
             }
+            .padding(.horizontal, 12)
+            .padding(.vertical, 9)
+            .glassEffect(.regular.tint(.red.opacity(0.14)), in: RoundedRectangle(cornerRadius: 16, style: .continuous))
             .padding(.horizontal, 16)
-            .padding(.vertical, 8)
-            .background(Color.red.opacity(0.1))
+            .padding(.top, 8)
+            .padding(.bottom, 4)
             .transition(.move(edge: .top).combined(with: .opacity))
         }
     }
@@ -412,82 +454,107 @@ struct RootNavigationView: View {
     }
 }
 
-// MARK: - Welcome Onboarding (Calm Apple Setup Assistant Style)
+// MARK: - Welcome Onboarding (Sculpted Apple iOS 26 / macOS 26 Setup Experience)
 
 private struct WelcomeOnboardingView: View {
     @Environment(AppStore.self) private var store
+    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
-        ScrollView {
-            VStack(spacing: 26) {
-                Spacer(minLength: 24)
+        ZStack {
+            // Subtle ambient radial halo behind the hero
+            AppleSurface.groupedBackground.ignoresSafeArea()
 
-                MeshEmblemHero()
+            RadialGradient(
+                colors: [
+                    Color.accentColor.opacity(colorScheme == .dark ? 0.16 : 0.08),
+                    Color.teal.opacity(colorScheme == .dark ? 0.08 : 0.04),
+                    Color.clear
+                ],
+                center: .top,
+                startRadius: 20,
+                endRadius: 420
+            )
+            .ignoresSafeArea()
 
-                VStack(spacing: 8) {
-                    Text("onboarding.welcome.title")
-                        .font(.largeTitle.weight(.bold))
-                    Text("onboarding.welcome.subtitle")
-                        .font(.body)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
-                        .frame(maxWidth: 420)
+            ScrollView {
+                VStack(spacing: 28) {
+                    Spacer(minLength: 24)
+
+                    MeshEmblemHero()
+
+                    VStack(spacing: 10) {
+                        Text("onboarding.welcome.title")
+                            .font(.system(.largeTitle, design: .rounded, weight: .bold))
+                            .multilineTextAlignment(.center)
+                        Text("onboarding.welcome.subtitle")
+                            .font(.body)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .lineSpacing(3)
+                            .frame(maxWidth: 420)
+                    }
+
+                    VStack(alignment: .leading, spacing: 18) {
+                        featureRow(
+                            icon: "point.3.connected.trianglepath.dotted",
+                            tint: .blue,
+                            title: String(localized: "onboarding.feature.topology.title", defaultValue: "Live Route Topology & Concurrent Latency"),
+                            detail: String(localized: "onboarding.feature.topology.detail", defaultValue: "Inspect mesh links and exit gateways interactively with one-tap route approval and latency probing")
+                        )
+                        Divider()
+                            .padding(.leading, 48)
+                        featureRow(
+                            icon: "shield.lefthalf.filled",
+                            tint: .green,
+                            title: String(localized: "onboarding.feature.policy.title", defaultValue: "ACL Policy & Credentials Hub"),
+                            detail: String(localized: "onboarding.feature.policy.detail", defaultValue: "HuJSON validation with line-by-line diffs, Pre-Auth QR codes, and OAuth Clients management")
+                        )
+                        Divider()
+                            .padding(.leading, 48)
+                        featureRow(
+                            icon: "lock.shield.fill",
+                            tint: .orange,
+                            title: String(localized: "onboarding.feature.security.title", defaultValue: "Native Security & Apple Ecosystem"),
+                            detail: String(localized: "onboarding.feature.security.detail", defaultValue: "Face ID App Lock, iCloud Keychain sync, Home & Lock Screen widgets, and Siri Shortcuts")
+                        )
+                    }
+                    .padding(20)
+                    .tailMeshCard(cornerRadius: AppleRadius.hero, elevated: true)
+                    .frame(maxWidth: 490)
+
+                    Button {
+                        AppleHaptics.medium()
+                        store.presentAddServerSheet = true
+                    } label: {
+                        Label("onboarding.welcome.add_server", systemImage: "plus.circle.fill")
+                            .font(.headline)
+                            .frame(maxWidth: 300)
+                            .padding(.vertical, 7)
+                    }
+                    .buttonStyle(.glassProminent)
+                    .controlSize(.large)
+
+                    Spacer(minLength: 24)
                 }
-
-                VStack(alignment: .leading, spacing: 16) {
-                    featureRow(
-                        icon: "point.3.connected.trianglepath.dotted",
-                        tint: .blue,
-                        title: String(localized: "onboarding.feature.topology.title", defaultValue: "Live Route Topology & Concurrent Latency"),
-                        detail: String(localized: "onboarding.feature.topology.detail", defaultValue: "Inspect mesh links and exit gateways interactively with one-tap route approval and latency probing")
-                    )
-                    featureRow(
-                        icon: "shield.lefthalf.filled",
-                        tint: .green,
-                        title: String(localized: "onboarding.feature.policy.title", defaultValue: "ACL Policy & Credentials Hub"),
-                        detail: String(localized: "onboarding.feature.policy.detail", defaultValue: "HuJSON validation with line-by-line diffs, Pre-Auth QR codes, and OAuth Clients management")
-                    )
-                    featureRow(
-                        icon: "lock.shield.fill",
-                        tint: .orange,
-                        title: String(localized: "onboarding.feature.security.title", defaultValue: "Native Security & Apple Ecosystem"),
-                        detail: String(localized: "onboarding.feature.security.detail", defaultValue: "Face ID App Lock, iCloud Keychain sync, Home & Lock Screen widgets, and Siri Shortcuts")
-                    )
-                }
-                .padding(20)
-                .background(AppleSurface.cardBackground, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .frame(maxWidth: 480)
-
-                Button {
-                    AppleHaptics.medium()
-                    store.presentAddServerSheet = true
-                } label: {
-                    Label("onboarding.welcome.add_server", systemImage: "plus.circle.fill")
-                        .font(.headline)
-                        .frame(maxWidth: 300)
-                        .padding(.vertical, 6)
-                }
-                .buttonStyle(.glassProminent)
-                .controlSize(.large)
-
-                Spacer(minLength: 24)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 16)
+                .frame(maxWidth: .infinity)
             }
-            .padding(24)
-            .frame(maxWidth: .infinity)
+            .scrollEdgeEffectStyle(.soft, for: .all)
         }
-        .background(AppleSurface.groupedBackground.ignoresSafeArea())
-        .scrollEdgeEffectStyle(.soft, for: .all)
     }
 
     private func featureRow(icon: String, tint: Color, title: String, detail: String) -> some View {
         HStack(alignment: .top, spacing: 14) {
-            SettingsIconBadge(systemImage: icon, tint: tint, size: 32)
-            VStack(alignment: .leading, spacing: 2) {
+            SettingsIconBadge(systemImage: icon, tint: tint, size: 34)
+            VStack(alignment: .leading, spacing: 3) {
                 Text(title)
                     .font(.subheadline.weight(.semibold))
                 Text(detail)
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(.secondary)
+                    .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }

@@ -7,6 +7,7 @@ struct MacMenuBarView: View {
     @Environment(AppStore.self) private var store
     @Environment(BiometricLockManager.self) private var lockManager
     @Environment(\.openWindow) private var openWindow
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var searchText = ""
     @State private var onlineOnly = true
@@ -33,16 +34,18 @@ struct MacMenuBarView: View {
     var body: some View {
         VStack(spacing: 0) {
             if lockManager.isLocked {
-                VStack(spacing: 12) {
+                VStack(spacing: 14) {
                     Image(systemName: lockManager.biometrySymbol)
-                        .font(.title)
-                        .foregroundStyle(Color.accentColor)
+                        .font(.system(size: 32, weight: .medium))
+                        .foregroundStyle(.tint)
+                        .frame(width: 60, height: 60)
+                        .background(Color.accentColor.opacity(0.12), in: Circle())
                     Text("security.locked.title")
                         .font(.headline)
                     Button(String(localized: "security.unlock_with", defaultValue: "Unlock with \(lockManager.biometryLabel)")) {
                         Task { await lockManager.unlock() }
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.glassProminent)
                     .controlSize(.small)
                 }
                 .padding(28)
@@ -50,66 +53,69 @@ struct MacMenuBarView: View {
                 headerSection
                 if store.isLoading || store.isProbingLatency {
                     InlineActivityBar()
-                        .padding(.horizontal, 12)
+                        .padding(.horizontal, 14)
                         .padding(.bottom, 6)
                 }
                 Divider()
+                    .opacity(0.55)
 
                 if store.profiles.isEmpty {
-                    VStack(spacing: 10) {
-                        Image(systemName: "server.rack")
-                            .font(.title2)
-                            .foregroundStyle(.secondary)
+                    VStack(spacing: 12) {
+                        SettingsIconBadge(systemImage: "server.rack", tint: .blue, size: 40)
                         Text("menubar.no_server")
-                            .font(.subheadline.weight(.medium))
+                            .font(.subheadline.weight(.semibold))
                         Button("menubar.open_main_to_configure") {
                             openMainAppWindow()
                         }
-                        .buttonStyle(.borderedProminent)
+                        .buttonStyle(.glassProminent)
                         .controlSize(.small)
                     }
-                    .padding(24)
+                    .padding(26)
                 } else {
                     if store.pendingRouteCount > 0 {
                         pendingRoutesBanner
-                        Divider()
+                            .padding(.horizontal, 12)
+                            .padding(.top, 10)
                     }
 
                     filterRow
 
                     ScrollView {
-                        LazyVStack(spacing: 4) {
+                        LazyVStack(spacing: 5) {
                             if visibleNodes.isEmpty {
                                 Text(
                                     onlineOnly
                                         ? String(localized: "menubar.no_online_nodes", defaultValue: "No online nodes")
                                         : String(localized: "nodes.empty.no_match_title", defaultValue: "No Matching Nodes")
                                 )
-                                    .font(.caption)
-                                    .foregroundStyle(.secondary)
-                                    .padding(.vertical, 24)
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                                .padding(.vertical, 26)
                             } else {
                                 ForEach(visibleNodes) { node in
                                     menuBarNodeRow(node)
                                 }
                             }
                         }
-                        .padding(.horizontal, 10)
+                        .padding(.horizontal, 12)
                         .padding(.vertical, 6)
                     }
-                    .frame(maxHeight: 320)
+                    .scrollEdgeEffectStyle(.soft, for: .all)
+                    .frame(maxHeight: 332)
                 }
 
                 Divider()
+                    .opacity(0.55)
                 footerActions
             }
         }
-        .frame(width: 372)
+        .frame(width: 388)
         .animation(AppleMotion.snappy, value: store.pendingRouteCount)
     }
 
     private var headerSection: some View {
-        HStack(spacing: 8) {
+        let serverTint = (store.selectedProfile?.badgeColor ?? .blue).swiftUIColor
+        return HStack(spacing: 10) {
             Menu {
                 ForEach(store.profiles) { profile in
                     Button {
@@ -124,19 +130,30 @@ struct MacMenuBarView: View {
                     }
                 }
             } label: {
-                HStack(spacing: 6) {
-                    ControlPlaneLiveDot(
-                        color: store.overview?.healthy == true ? .green : .orange,
-                        isActive: store.overview?.healthy == true,
-                        size: 8
-                    )
-                    Text(store.selectedProfile?.name ?? "TailMesh")
-                        .font(.headline)
-                        .lineLimit(1)
-                    if store.profiles.count > 1 {
-                        Image(systemName: "chevron.down")
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
+                HStack(spacing: 8) {
+                    SettingsIconBadge(systemImage: "server.rack", tint: serverTint, size: 28)
+                    VStack(alignment: .leading, spacing: 1) {
+                        HStack(spacing: 5) {
+                            Text(store.selectedProfile?.name ?? "TailMesh")
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
+                            if store.profiles.count > 1 {
+                                Image(systemName: "chevron.down")
+                                    .font(.caption2.weight(.semibold))
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        HStack(spacing: 5) {
+                            ControlPlaneLiveDot(
+                                color: store.overview?.healthy == true ? .green : .orange,
+                                isActive: store.overview?.healthy == true,
+                                size: 6.5
+                            )
+                            Text(String(localized: "menubar.online_ratio", defaultValue: "\(store.onlineNodeCount)/\(store.nodes.count) online"))
+                                .font(.caption2.monospacedDigit())
+                                .foregroundStyle(.secondary)
+                                .contentTransition(.numericText())
+                        }
                     }
                 }
             }
@@ -144,29 +161,27 @@ struct MacMenuBarView: View {
 
             Spacer()
 
-            Text(String(localized: "menubar.online_ratio", defaultValue: "\(store.onlineNodeCount)/\(store.nodes.count) online"))
-                .font(.caption.monospacedDigit())
-                .foregroundStyle(.secondary)
-                .contentTransition(.numericText())
-
             Button {
                 Task { await store.refreshAll(silent: true) }
             } label: {
                 Image(systemName: "arrow.clockwise")
                     .font(.caption.weight(.semibold))
                     .symbolEffect(.rotate, value: store.isLoading)
+                    .frame(width: 26, height: 26)
+                    .glassEffect(.regular.interactive(), in: .circle)
             }
-            .buttonStyle(.borderless)
+            .buttonStyle(.plain)
             .disabled(store.isLoading)
             .help("menubar.refresh_help")
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 10)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 11)
     }
 
     private var pendingRoutesBanner: some View {
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
+                .font(.caption.weight(.semibold))
                 .foregroundStyle(.orange)
             Text(String(localized: "menubar.pending_routes_banner", defaultValue: "\(store.pendingRouteCount) pending routes"))
                 .font(.caption.weight(.semibold))
@@ -174,57 +189,68 @@ struct MacMenuBarView: View {
             Button("menubar.approve_all") {
                 Task { await store.approveAllPendingRoutes() }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.glassProminent)
             .tint(.orange)
             .controlSize(.mini)
             .disabled(store.isMutating)
         }
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 11)
         .padding(.vertical, 8)
-        .background(Color.orange.opacity(0.12))
+        .tailMeshCard(cornerRadius: 12, tint: .orange)
     }
 
     private var filterRow: some View {
         HStack(spacing: 8) {
-            HStack(spacing: 5) {
+            HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass")
                     .font(.caption)
                     .foregroundStyle(.secondary)
                 TextField("menubar.search_placeholder", text: $searchText)
                     .textFieldStyle(.plain)
                     .font(.caption)
+                if !searchText.isEmpty {
+                    Button { searchText = "" } label: {
+                        Image(systemName: "xmark.circle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.tertiary)
+                    }
+                    .buttonStyle(.plain)
+                }
             }
-            .padding(.horizontal, 8)
-            .padding(.vertical, 5)
-            .background(Color.primary.opacity(0.06), in: RoundedRectangle(cornerRadius: 8))
+            .padding(.horizontal, 10)
+            .padding(.vertical, 6)
+            .background(AppleSurface.subtleFill, in: Capsule())
 
             Toggle("menubar.online_only", isOn: $onlineOnly)
                 .toggleStyle(.checkbox)
                 .font(.caption)
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 8)
+        .padding(.top, 9)
+        .padding(.bottom, 5)
     }
 
     private func menuBarNodeRow(_ node: HSNode) -> some View {
         let isHovered = hoveredNodeID == node.id
         let isCopied = copiedNodeKey == node.id
+        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
 
-        return HStack(spacing: 8) {
+        return HStack(spacing: 9) {
             ZStack(alignment: .bottomTrailing) {
                 NodeIconAvatar(
                     node: node,
                     assignment: store.nodeIconAssignment(for: node),
-                    size: 26
+                    size: 28
                 )
-                NodeStatusDot(status: node.status(), size: 7)
+                .opacity(node.online ? 1.0 : 0.65)
+                NodeStatusDot(status: node.status(), size: 7.5, ringColor: AppleSurface.cardBackground)
                     .offset(x: 2, y: 2)
             }
 
-            VStack(alignment: .leading, spacing: 1) {
-                HStack(spacing: 4) {
+            VStack(alignment: .leading, spacing: 1.5) {
+                HStack(spacing: 5) {
                     Text(node.displayName)
-                        .font(.callout.weight(.medium))
+                        .font(.callout.weight(.semibold))
                         .lineLimit(1)
                     if node.isExitNode {
                         BadgePill(text: String(localized: "common.exit", defaultValue: "Exit"), tone: .accent)
@@ -260,8 +286,9 @@ struct MacMenuBarView: View {
                         .foregroundStyle(isCopied ? .green : .primary)
                         .contentTransition(.symbolEffect(.replace))
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(.glass)
                 .controlSize(.mini)
+                .tint(isCopied ? .green : nil)
                 .help(String(localized: "common.copy_item", defaultValue: "Copy \(ip)"))
             }
 
@@ -271,17 +298,23 @@ struct MacMenuBarView: View {
                 } label: {
                     Image(systemName: "globe")
                         .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
                 .buttonStyle(.borderless)
                 .help(String(localized: "menubar.copy_magicdns_help", defaultValue: "Copy MagicDNS: \(fqdn)"))
             }
         }
-        .padding(.horizontal, 8)
-        .padding(.vertical, 6)
-        .background(
-            Color.primary.opacity(isHovered ? 0.08 : 0.03),
-            in: RoundedRectangle(cornerRadius: 10, style: .continuous)
-        )
+        .padding(.horizontal, 9)
+        .padding(.vertical, 7)
+        .background {
+            shape.fill(Color.primary.opacity(isHovered ? (colorScheme == .dark ? 0.10 : 0.065) : (colorScheme == .dark ? 0.04 : 0.025)))
+        }
+        .overlay {
+            shape.strokeBorder(
+                Color.primary.opacity(isHovered ? 0.12 : 0.04),
+                lineWidth: 0.6
+            )
+        }
         .onHover { hovering in
             withAnimation(AppleMotion.snappy) {
                 hoveredNodeID = hovering ? node.id : (hoveredNodeID == node.id ? nil : hoveredNodeID)
@@ -297,7 +330,7 @@ struct MacMenuBarView: View {
                 Label("menubar.probe_latency", systemImage: "waveform.path.ecg")
                     .font(.caption)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.glass)
             .controlSize(.small)
             .disabled(store.isProbingLatency || store.nodes.isEmpty)
 
@@ -308,7 +341,7 @@ struct MacMenuBarView: View {
                 Label("menubar.approve", systemImage: "person.badge.key")
                     .font(.caption)
             }
-            .buttonStyle(.bordered)
+            .buttonStyle(.glass)
             .controlSize(.small)
             .disabled(store.selectedProfile == nil)
 
@@ -317,11 +350,11 @@ struct MacMenuBarView: View {
             Button("menubar.open_main_window") {
                 openMainAppWindow()
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.glassProminent)
             .controlSize(.small)
         }
         .padding(.horizontal, 12)
-        .padding(.vertical, 9)
+        .padding(.vertical, 10)
     }
 
     private func openMainAppWindow() {

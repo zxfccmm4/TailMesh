@@ -123,6 +123,7 @@ struct CredentialSecretSheet: View {
                 metadataSection
             }
             .formStyle(.grouped)
+            .scrollEdgeEffectStyle(.soft, for: .all)
             .animation(AppleMotion.smooth, value: savedPlaintext != nil)
             .animation(AppleMotion.snappy, value: revealSecret)
             .navigationTitle(target.navigationTitle)
@@ -280,7 +281,7 @@ struct CredentialSecretSheet: View {
                             .font(.caption.weight(.medium))
                             .contentTransition(.symbolEffect(.replace))
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(.glass)
                     .controlSize(.small)
 
                     AnimatedCopyButton(title: String(localized: "common.copy", defaultValue: "Copy"), prominent: true) {
@@ -288,20 +289,10 @@ struct CredentialSecretSheet: View {
                     }
                 }
 
-                Group {
-                    if revealSecret {
-                        Text(secret)
-                            .font(.caption.monospaced())
-                            .textSelection(.enabled)
-                    } else {
-                        Text(maskedPreview(for: secret))
-                            .font(.caption.monospaced())
-                            .foregroundStyle(.secondary)
-                    }
-                }
-                .padding(10)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(AppleSurface.subtleFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                CodeSurfaceCard(
+                    content: revealSecret ? secret : maskedPreview(for: secret),
+                    blurred: !revealSecret
+                )
             }
             .padding(.vertical, 2)
         } header: {
@@ -328,12 +319,10 @@ struct CredentialSecretSheet: View {
                     }
                 }
 
-                Text(revealSecret ? command : redactedCommand(command))
-                    .font(.caption.monospaced())
-                    .textSelection(.enabled)
-                    .padding(10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(AppleSurface.subtleFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                CodeSurfaceCard(
+                    content: revealSecret ? command : redactedCommand(command),
+                    blurred: !revealSecret
+                )
             }
 
             HStack {
@@ -363,12 +352,10 @@ struct CredentialSecretSheet: View {
                     }
                 }
 
-                Text(revealSecret ? tsAuthKey : maskedPreview(for: tsAuthKey))
-                    .font(.caption2.monospaced())
-                    .textSelection(.enabled)
-                    .padding(10)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .background(AppleSurface.subtleFill, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                CodeSurfaceCard(
+                    content: revealSecret ? tsAuthKey : maskedPreview(for: tsAuthKey),
+                    blurred: !revealSecret
+                )
             }
         }
     }
@@ -441,7 +428,7 @@ struct CredentialSecretSheet: View {
                     Spacer()
                 }
             }
-            .buttonStyle(.borderedProminent)
+            .buttonStyle(.glassProminent)
             .disabled(backfillInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))

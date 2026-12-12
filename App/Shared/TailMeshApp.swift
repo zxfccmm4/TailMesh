@@ -20,9 +20,13 @@ struct TailMeshApp: App {
                 .environment(lockManager)
                 .environment(assistantController)
                 #if os(macOS)
-                .frame(minWidth: 960, minHeight: 620)
+                .frame(minWidth: 980, minHeight: 640)
                 #endif
         }
+        #if os(macOS)
+        .defaultSize(width: 1180, height: 760)
+        .windowToolbarStyle(.unified(showsTitle: true))
+        #endif
         .commands {
             CommandGroup(after: .newItem) {
                 Button("menu.new_preauth_key") {

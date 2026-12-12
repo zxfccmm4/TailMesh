@@ -83,6 +83,28 @@ struct NodesView: View {
         return store.nodes.first { $0.id == selectedNodeID }
     }
 
+    private var averageLatencyMs: Double? {
+        let values: [Double] = store.nodes.compactMap { node in
+            guard node.online, let ip = node.ipv4, case .measured(let ms) = store.latencies[ip] else { return nil }
+            return ms
+        }
+        guard !values.isEmpty else { return nil }
+        return values.reduce(0, +) / Double(values.count)
+    }
+
+    private var navigationSubtitleText: String {
+        var parts: [String] = []
+        if !store.nodes.isEmpty {
+            parts.append(String(localized: "menubar.online_ratio", defaultValue: "\(store.onlineNodeCount)/\(store.nodes.count) online"))
+        }
+        if let domain = store.effectiveMagicDNSDomain, !domain.isEmpty {
+            parts.append(domain)
+        } else if let host = store.selectedProfile?.hostDisplay, !host.isEmpty {
+            parts.append(host)
+        }
+        return parts.joined(separator: " · ")
+    }
+
     private var filteredNodes: [HSNode] {
         let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
         let matched = store.nodes.filter { node in
@@ -138,6 +160,7 @@ struct NodesView: View {
             #endif
         }
         .navigationTitle("nav.tab.nodes")
+        .navigationSubtitle(navigationSubtitleText)
         .searchable(text: $searchText, prompt: "nodes.search.prompt")
         .sheet(item: $renamingNode) { node in
             RenameNodeSheet(node: node)
@@ -194,86 +217,38 @@ struct NodesView: View {
         }
     }
 
-    // MARK: - iOS 26 Content-First Native List (Zero Per-Row Animations, 120Hz Smooth)
+    // MARK: - iOS 26 Sculpted Mesh Dashboard + Liquid Glass Filter Rail + 120Hz List
 
     #if os(iOS)
     private var iOSAppleNativeContent: some View {
         List {
-            // 1. Compact Control-Plane Health Strip (Single GPU Breathe Dot)
+            // 1. Sculpted Mesh Health & Telemetry Hero Card
             if let ov = store.overview {
                 Section {
-                    VStack(spacing: 8) {
-                        HStack(spacing: 11) {
-                            ControlPlaneLiveDot(
-                                color: store.isLoading || store.isProbingLatency ? .blue : (ov.healthy ? .green : .red),
-                                isActive: ov.healthy || store.isLoading || store.isProbingLatency,
-                                size: 9
-                            )
-
-                            VStack(alignment: .leading, spacing: 2) {
-                                Text(
-                                    store.isProbingLatency
-                                        ? String(localized: "nodes.status.probing_latencies", defaultValue: "Probing node latencies…")
-                                        : (ov.healthy
-                                            ? String(localized: "nodes.status.control_plane_healthy", defaultValue: "Control plane running normally")
-                                            : String(localized: "nodes.status.control_plane_unhealthy", defaultValue: "Control plane connection issue"))
-                                )
-                                .font(.subheadline.weight(.semibold))
-                                .lineLimit(1)
-
-                                Text(healthStripSubtitle)
-                                    .font(.caption.monospacedDigit())
-                                    .foregroundStyle(.secondary)
-                                    .lineLimit(1)
-                            }
-
-                            Spacer(minLength: 6)
-
-                            Button {
-                                AppleHaptics.light()
-                                Task { await store.probeLatencies() }
-                            } label: {
-                                Image(systemName: "waveform.path.ecg")
-                                    .font(.subheadline.weight(.semibold))
-                                    .foregroundStyle(Color.accentColor)
-                                    .symbolEffect(.variableColor.iterative, isActive: store.isProbingLatency)
-                                    .frame(width: 32, height: 32)
-                                    .background(Color.accentColor.opacity(0.11), in: Circle())
-                            }
-                            .buttonStyle(.plain)
-                            .disabled(store.isProbingLatency || store.nodes.isEmpty)
-                            .accessibilityLabel("menu.probe_latency")
-                        }
-
-                        if store.isProbingLatency || store.isLoading {
-                            InlineActivityBar()
-                        }
-                    }
-                    .padding(.vertical, 2)
+                    iOSMeshHeroCard(overview: ov)
+                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+                        .listRowBackground(Color.clear)
                 }
             }
 
-            // 2. Single Horizontal Filter Chip Rail (Apple Home / Mail iOS 26 Style)
+            // 2. Liquid Glass Horizontal Filter Rail
             Section {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 8) {
-                        ForEach(NodeFilter.allCases) { item in
-                            let itemCount = count(for: item)
-                            if item == .all || item == .online || item == .offline || itemCount > 0 || filter == item {
-                                AppleFilterChip(
-                                    title: item.shortChipTitle,
-                                    count: itemCount,
-                                    dotColor: item.dotColor,
-                                    isSelected: filter == item
-                                ) {
-                                    toggleFilter(item)
-                                }
+                GlassFilterRail {
+                    ForEach(NodeFilter.allCases) { item in
+                        let itemCount = count(for: item)
+                        if item == .all || item == .online || item == .offline || itemCount > 0 || filter == item {
+                            AppleFilterChip(
+                                title: item.shortChipTitle,
+                                count: itemCount,
+                                dotColor: item.dotColor,
+                                isSelected: filter == item
+                            ) {
+                                toggleFilter(item)
                             }
                         }
                     }
-                    .padding(.horizontal, 1)
                 }
-                .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0))
+                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
                 .listRowBackground(Color.clear)
             }
 
@@ -339,7 +314,7 @@ struct NodesView: View {
                     Spacer()
                     if sortOrder != .status {
                         Text(sortOrder.title)
-                            .font(.caption2)
+                            .font(.caption2.weight(.medium))
                             .foregroundStyle(.tertiary)
                             .textCase(nil)
                     }
@@ -430,93 +405,209 @@ struct NodesView: View {
         }
     }
 
-    private var healthStripSubtitle: String {
-        var parts = [
-            String(localized: "menubar.online_ratio", defaultValue: "\(store.onlineNodeCount)/\(store.nodes.count) online")
-        ]
-        if let domain = store.effectiveMagicDNSDomain, !domain.isEmpty {
-            parts.append(domain)
-        } else if let ver = store.overview?.version?.displayVersion {
-            parts.append(ver)
+    private func iOSMeshHeroCard(overview ov: HSServerOverview) -> some View {
+        let heroTint: Color = store.isProbingLatency ? .blue : (ov.healthy ? .green : .red)
+        let hasTelemetryPills = averageLatencyMs != nil || store.exitNodeCount > 0 || store.pendingRouteCount > 0 || ov.version?.displayVersion != nil
+
+        return VStack(alignment: .leading, spacing: 11) {
+            HStack(spacing: 13) {
+                MeshAvailabilityRing(
+                    online: store.onlineNodeCount,
+                    total: store.nodes.count,
+                    healthy: ov.healthy,
+                    size: 48,
+                    lineWidth: 5
+                )
+
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 6) {
+                        ControlPlaneLiveDot(
+                            color: heroTint,
+                            isActive: ov.healthy || store.isLoading || store.isProbingLatency,
+                            size: 7.5
+                        )
+                        Text(
+                            store.isProbingLatency
+                                ? String(localized: "nodes.status.probing_latencies", defaultValue: "Probing node latencies…")
+                                : (ov.healthy
+                                    ? String(localized: "nodes.status.control_plane_healthy", defaultValue: "Control plane running normally")
+                                    : String(localized: "nodes.status.control_plane_unhealthy", defaultValue: "Control plane connection issue"))
+                        )
+                        .font(.subheadline.weight(.semibold))
+                        .lineLimit(1)
+                    }
+
+                    Text(
+                        [
+                            ov.capabilities.generation.rawValue,
+                            ov.version?.displayVersion,
+                            store.effectiveMagicDNSDomain
+                        ]
+                        .compactMap { $0 }
+                        .filter { !$0.isEmpty }
+                        .joined(separator: " · ")
+                    )
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                }
+
+                Spacer(minLength: 4)
+
+                Button {
+                    AppleHaptics.light()
+                    Task { await store.probeLatencies() }
+                } label: {
+                    Image(systemName: "waveform.path.ecg")
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(Color.accentColor)
+                        .symbolEffect(.variableColor.iterative, isActive: store.isProbingLatency)
+                        .frame(width: 36, height: 36)
+                        .glassEffect(.regular.tint(.accentColor.opacity(0.14)).interactive(), in: .circle)
+                }
+                .buttonStyle(.plain)
+                .disabled(store.isProbingLatency || store.nodes.isEmpty)
+                .accessibilityLabel("menu.probe_latency")
+            }
+
+            if hasTelemetryPills {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 7) {
+                        if let avg = averageLatencyMs {
+                            let formatted = avg < 10 ? String(format: "%.1f ms", avg) : String(format: "%.0f ms", avg)
+                            BadgePill(
+                                text: formatted,
+                                tone: avg < 45 ? .success : (avg < 120 ? .accent : .warning),
+                                icon: "waveform.path.ecg",
+                                monospaced: true
+                            )
+                        }
+
+                        if store.exitNodeCount > 0 {
+                            BadgePill(
+                                text: String(localized: "nodes.kpi.exit_count", defaultValue: "\(store.exitNodeCount) exit nodes"),
+                                tone: .accent,
+                                icon: "globe"
+                            )
+                        }
+
+                        if store.pendingRouteCount > 0 {
+                            Button {
+                                AppleHaptics.selection()
+                                toggleFilter(.pending)
+                            } label: {
+                                BadgePill(
+                                    text: String(localized: "nodes.badge.pending_count", defaultValue: "\(store.pendingRouteCount) pending"),
+                                    tone: .warning,
+                                    icon: "exclamationmark.circle.fill"
+                                )
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+            }
+
+            if store.isProbingLatency || store.isLoading {
+                InlineActivityBar()
+            }
         }
-        return parts.joined(separator: " · ")
+        .padding(.horizontal, 15)
+        .padding(.vertical, 13)
+        .tailMeshCard(cornerRadius: AppleRadius.hero, tint: ov.healthy ? nil : .red)
     }
 
     private func iOSNativeNodeRow(_ node: HSNode) -> some View {
-        HStack(spacing: 12) {
+        let isOffline = !node.online && !node.isExpired()
+
+        return HStack(spacing: 11) {
             ZStack(alignment: .bottomTrailing) {
                 NodeIconAvatar(
                     node: node,
                     assignment: store.nodeIconAssignment(for: node),
-                    size: 36
+                    size: 38
                 )
+                .opacity(isOffline ? 0.68 : 1.0)
+
                 NodeStatusDot(
                     status: node.status(),
-                    size: 9,
+                    size: 9.5,
                     ringColor: AppleSurface.cardBackground
                 )
                 .offset(x: 2, y: 2)
             }
 
-            VStack(alignment: .leading, spacing: 2.5) {
-                HStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 5) {
                     Text(node.displayName)
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(.primary)
+                        .font(.callout.weight(.semibold))
+                        .foregroundStyle(isOffline ? .secondary : .primary)
                         .lineLimit(1)
+                        .layoutPriority(1)
 
                     if !node.pendingRoutes.isEmpty {
                         BadgePill(
                             text: String(localized: "nodes.badge.pending_count", defaultValue: "\(node.pendingRoutes.count) pending"),
                             tone: .warning
                         )
+                        .fixedSize()
                     } else if node.isExitNode {
                         BadgePill(text: String(localized: "common.exit", defaultValue: "Exit"), tone: .accent)
+                            .fixedSize()
                     }
                 }
 
                 Text(iOSSubtitle(for: node))
-                    .font(.footnote)
+                    .font(.caption)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
+            .layoutPriority(1)
 
-            Spacer(minLength: 6)
+            Spacer(minLength: 4)
 
-            VStack(alignment: .trailing, spacing: 2.5) {
+            VStack(alignment: .trailing, spacing: 3) {
                 if let ip = node.ipv4 {
                     Text(ip)
-                        .font(.subheadline.monospaced().monospacedDigit())
-                        .foregroundStyle(.primary)
+                        .font(.footnote.monospaced().monospacedDigit())
+                        .foregroundStyle(isOffline ? .secondary : .primary)
                         .lineLimit(1)
+                        .fixedSize()
                 }
                 iOSStatusCaption(for: node)
+                    .fixedSize()
             }
         }
-        .padding(.vertical, 3)
+        .padding(.vertical, 4)
     }
 
     @ViewBuilder
     private func iOSStatusCaption(for node: HSNode) -> some View {
         if node.isExpired() {
             Text("common.expired")
-                .font(.caption.weight(.medium))
+                .font(.caption.weight(.semibold))
                 .foregroundStyle(.red)
         } else if node.online {
             if let ip = node.ipv4, case .measured(let ms) = store.latencies[ip] {
                 let formatted = ms < 10 ? String(format: "%.1f ms", ms) : String(format: "%.0f ms", ms)
-                Text(formatted)
-                    .font(.caption.monospacedDigit().weight(.medium))
-                    .foregroundStyle(ms < 45 ? .green : (ms < 120 ? Color.accentColor : .orange))
+                let color: Color = ms < 45 ? .green : (ms < 120 ? Color.accentColor : .orange)
+                HStack(spacing: 4) {
+                    Circle()
+                        .fill(color)
+                        .frame(width: 5.5, height: 5.5)
+                    Text(formatted)
+                        .font(.caption.monospacedDigit().weight(.semibold))
+                        .foregroundStyle(color)
+                }
             } else {
                 Text("common.online")
-                    .font(.caption)
+                    .font(.caption.weight(.medium))
                     .foregroundStyle(.green)
             }
         } else {
             Text(TimeDisplay.relative(node.lastSeen))
                 .font(.caption)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(.tertiary)
         }
     }
 
@@ -531,27 +622,25 @@ struct NodesView: View {
     }
     #endif
 
-    // MARK: - macOS 26 Tahoe Native Workspace (Compact Filter Strip + Full-Bleed Table + Inspector)
+    // MARK: - macOS 26 Tahoe Native Workspace (Airy Glass Filter Strip + Full-Bleed Table + Inspector)
 
     #if os(macOS)
     private var macOSContent: some View {
         VStack(spacing: 0) {
-            // Compact single-row filter & live summary bar (frees +130pt vs legacy 4-KPI-card grid)
+            // Airy macOS 26 Tahoe Liquid Glass filter & live telemetry strip
             VStack(spacing: 0) {
-                HStack(spacing: 8) {
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 6) {
-                            ForEach(NodeFilter.allCases) { item in
-                                let itemCount = count(for: item)
-                                if item == .all || item == .online || item == .offline || itemCount > 0 || filter == item {
-                                    AppleFilterChip(
-                                        title: item.shortChipTitle,
-                                        count: itemCount,
-                                        dotColor: item.dotColor,
-                                        isSelected: filter == item
-                                    ) {
-                                        toggleFilter(item)
-                                    }
+                HStack(spacing: 12) {
+                    GlassFilterRail(spacing: 7) {
+                        ForEach(NodeFilter.allCases) { item in
+                            let itemCount = count(for: item)
+                            if item == .all || item == .online || item == .offline || itemCount > 0 || filter == item {
+                                AppleFilterChip(
+                                    title: item.shortChipTitle,
+                                    count: itemCount,
+                                    dotColor: item.dotColor,
+                                    isSelected: filter == item
+                                ) {
+                                    toggleFilter(item)
                                 }
                             }
                         }
@@ -560,23 +649,42 @@ struct NodesView: View {
                     Spacer(minLength: 8)
 
                     HStack(spacing: 10) {
-                        if store.exitNodeCount > 0 {
-                            Label(
-                                String(localized: "nodes.kpi.exit_count", defaultValue: "\(store.exitNodeCount) exit nodes"),
-                                systemImage: "globe"
+                        if let avg = averageLatencyMs {
+                            let formatted = avg < 10 ? String(format: "%.1f ms", avg) : String(format: "%.0f ms", avg)
+                            BadgePill(
+                                text: formatted,
+                                tone: avg < 45 ? .success : (avg < 120 ? .accent : .warning),
+                                icon: "waveform.path.ecg",
+                                monospaced: true
                             )
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
                         }
 
-                        Text(String(localized: "menubar.online_ratio", defaultValue: "\(store.onlineNodeCount)/\(store.nodes.count) online"))
-                            .font(.caption.monospacedDigit().weight(.medium))
-                            .foregroundStyle(.secondary)
-                            .contentTransition(.numericText())
+                        if store.exitNodeCount > 0 {
+                            BadgePill(
+                                text: String(localized: "nodes.kpi.exit_count", defaultValue: "\(store.exitNodeCount) exit nodes"),
+                                tone: .accent,
+                                icon: "globe"
+                            )
+                        }
+
+                        HStack(spacing: 7) {
+                            MeshAvailabilityBar(
+                                online: store.onlineNodeCount,
+                                total: store.nodes.count,
+                                healthy: store.overview?.healthy ?? true,
+                                height: 5
+                            )
+                            .frame(width: 44)
+
+                            Text(String(localized: "menubar.online_ratio", defaultValue: "\(store.onlineNodeCount)/\(store.nodes.count) online"))
+                                .font(.caption.monospacedDigit().weight(.medium))
+                                .foregroundStyle(.secondary)
+                                .contentTransition(.numericText())
+                        }
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.vertical, 10)
+                .padding(.vertical, 9)
 
                 if store.isLoading || store.isProbingLatency {
                     InlineActivityBar()
@@ -584,9 +692,9 @@ struct NodesView: View {
                         .padding(.bottom, 6)
                 }
             }
-            .background(.bar)
 
             Divider()
+                .opacity(0.6)
 
             if filteredNodes.isEmpty {
                 ContentUnavailableView(
@@ -604,28 +712,31 @@ struct NodesView: View {
             } else {
                 Table(filteredNodes, selection: $selectedNodeID) {
                     TableColumn("nodes.col.node") { node in
-                        HStack(spacing: 10) {
+                        let isOffline = !node.online && !node.isExpired()
+                        HStack(spacing: 11) {
                             ZStack(alignment: .bottomTrailing) {
                                 NodeIconAvatar(
                                     node: node,
                                     assignment: store.nodeIconAssignment(for: node),
-                                    size: 30
+                                    size: 32
                                 )
+                                .opacity(isOffline ? 0.68 : 1.0)
                                 NodeStatusDot(
                                     status: node.status(),
-                                    size: 8,
+                                    size: 8.5,
                                     ringColor: AppleSurface.cardBackground
                                 )
                                 .offset(x: 2, y: 2)
                             }
 
-                            VStack(alignment: .leading, spacing: 2) {
+                            VStack(alignment: .leading, spacing: 2.5) {
                                 HStack(spacing: 6) {
                                     Text(node.displayName)
                                         .font(.body.weight(.semibold))
+                                        .foregroundStyle(isOffline ? .secondary : .primary)
                                         .lineLimit(1)
                                     if node.isExitNode {
-                                        BadgePill(text: String(localized: "common.exit", defaultValue: "Exit"), tone: .accent)
+                                        BadgePill(text: String(localized: "common.exit", defaultValue: "Exit"), tone: .accent, icon: "globe")
                                     } else if node.hasPendingExitNode {
                                         BadgePill(text: String(localized: "nodes.badge.pending_exit", defaultValue: "Pending Exit"), tone: .warning)
                                     }
@@ -646,9 +757,9 @@ struct NodesView: View {
                                 .foregroundStyle(.secondary)
                             }
                         }
-                        .padding(.vertical, 3)
+                        .padding(.vertical, 4)
                     }
-                    .width(min: 220, ideal: 290)
+                    .width(min: 225, ideal: 295)
 
                     TableColumn("IPv4") { node in
                         if let ip = node.ipv4 {
@@ -659,7 +770,7 @@ struct NodesView: View {
                             Text("—").foregroundStyle(.tertiary)
                         }
                     }
-                    .width(min: 118, ideal: 138)
+                    .width(min: 124, ideal: 142)
 
                     TableColumn("nodes.col.latency") { node in
                         LatencyBadge(
@@ -669,7 +780,7 @@ struct NodesView: View {
                             compactPlain: true
                         )
                     }
-                    .width(min: 72, ideal: 84)
+                    .width(min: 78, ideal: 92)
 
                     TableColumn("nodes.col.user") { node in
                         Text(node.userLabel)
@@ -686,7 +797,7 @@ struct NodesView: View {
 
                     TableColumn("nodes.col.status") { node in
                         Text(node.online ? String(localized: "common.online", defaultValue: "Online") : TimeDisplay.relative(node.lastSeen))
-                            .font(.caption)
+                            .font(.caption.weight(node.online ? .medium : .regular))
                             .foregroundStyle(node.online ? .green : .secondary)
                     }
                     .width(min: 76, ideal: 96)
@@ -727,6 +838,9 @@ struct NodesView: View {
                 }
             }
 
+            Divider()
+                .opacity(0.5)
+
             HStack {
                 Text(
                     filteredNodes.count != store.nodes.count
@@ -747,7 +861,7 @@ struct NodesView: View {
             .foregroundStyle(.secondary)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
-            .background(.bar)
+            .background(.ultraThinMaterial)
         }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
@@ -820,7 +934,7 @@ struct NodesView: View {
                     onDelete: { deletingNode = $0 }
                 )
                 .environment(store)
-                .inspectorColumnWidth(min: 310, ideal: 348, max: 420)
+                .inspectorColumnWidth(min: 320, ideal: 360, max: 430)
             } else {
                 ContentUnavailableView("nodes.inspector.empty_title", systemImage: "sidebar.right", description: Text("nodes.inspector.empty_desc"))
             }

@@ -60,6 +60,19 @@ struct BuiltInNodeIconBadge: View {
                 .frame(width: size * 0.58, height: size * 0.58)
         }
         .frame(width: size, height: size)
+        .overlay {
+            shape.strokeBorder(
+                LinearGradient(
+                    colors: [
+                        brandTint.opacity(0.24),
+                        brandTint.opacity(0.06)
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                ),
+                lineWidth: 0.65
+            )
+        }
         .clipShape(shape)
     }
 

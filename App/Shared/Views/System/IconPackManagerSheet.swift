@@ -68,7 +68,7 @@ struct IconPackManagerSheet: View {
                             Spacer()
                         }
                     }
-                    .buttonStyle(.borderedProminent)
+                    .buttonStyle(.glassProminent)
                     .disabled(isImporting || urlInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
@@ -154,6 +154,7 @@ struct IconPackManagerSheet: View {
             .listStyle(.insetGrouped)
             .listSectionSpacing(.compact)
             #endif
+            .scrollEdgeEffectStyle(.soft, for: .all)
             .navigationTitle("system.icon_packs.title")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)

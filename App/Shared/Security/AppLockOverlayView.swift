@@ -2,6 +2,7 @@ import SwiftUI
 
 struct AppLockOverlayView: View {
     @Environment(BiometricLockManager.self) private var lockManager
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var shakeTrigger: CGFloat = 0
 
@@ -11,17 +12,35 @@ struct AppLockOverlayView: View {
                 .fill(.ultraThinMaterial)
                 .ignoresSafeArea()
 
+            RadialGradient(
+                colors: [
+                    Color.accentColor.opacity(colorScheme == .dark ? 0.20 : 0.10),
+                    Color.clear
+                ],
+                center: .center,
+                startRadius: 20,
+                endRadius: 320
+            )
+            .ignoresSafeArea()
+
             VStack(spacing: 22) {
-                Image(systemName: lockManager.biometrySymbol)
-                    .font(.system(size: 40, weight: .medium))
-                    .foregroundStyle(.tint)
-                    .symbolEffect(.pulse, isActive: lockManager.isAuthenticating)
-                    .frame(width: 82, height: 82)
-                    .background(Color.accentColor.opacity(0.12), in: Circle())
+                ZStack {
+                    Circle()
+                        .fill(Color.accentColor.opacity(0.14))
+                        .frame(width: 84, height: 84)
+                        .overlay {
+                            Circle()
+                                .strokeBorder(Color.accentColor.opacity(0.28), lineWidth: 0.75)
+                        }
+                    Image(systemName: lockManager.biometrySymbol)
+                        .font(.system(size: 38, weight: .medium))
+                        .foregroundStyle(.tint)
+                        .symbolEffect(.pulse, isActive: lockManager.isAuthenticating)
+                }
 
                 VStack(spacing: 6) {
                     Text("security.locked.title")
-                        .font(.title2.weight(.bold))
+                        .font(.system(.title2, design: .rounded, weight: .bold))
                     Text(
                         String(
                             localized: "security.locked.subtitle",
@@ -31,6 +50,7 @@ struct AppLockOverlayView: View {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .multilineTextAlignment(.center)
+                    .lineSpacing(2)
                 }
 
                 Button {
@@ -50,7 +70,7 @@ struct AppLockOverlayView: View {
                         )
                         .font(.headline)
                     }
-                    .padding(.horizontal, 16)
+                    .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)
                 }
                 .buttonStyle(.glassProminent)
@@ -67,7 +87,8 @@ struct AppLockOverlayView: View {
             }
             .padding(28)
             .frame(maxWidth: 360)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
+            .shadow(color: .black.opacity(colorScheme == .dark ? 0.45 : 0.14), radius: 26, y: 12)
             .modifier(ShakeEffect(animatableData: shakeTrigger))
             .padding(24)
         }
@@ -84,17 +105,28 @@ struct AppLockOverlayView: View {
 }
 
 struct PrivacyShieldView: View {
+    @Environment(\.colorScheme) private var colorScheme
+
     var body: some View {
         ZStack {
             Rectangle()
                 .fill(.regularMaterial)
                 .ignoresSafeArea()
-            VStack(spacing: 12) {
-                Image(systemName: "lock.shield.fill")
-                    .font(.system(size: 40))
-                    .foregroundStyle(.tint)
+            VStack(spacing: 14) {
+                Image("AppLogo")
+                    .resizable()
+                    .interpolation(.high)
+                    .scaledToFill()
+                    .frame(width: 72, height: 72)
+                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .overlay {
+                        RoundedRectangle(cornerRadius: 18, style: .continuous)
+                            .strokeBorder(.white.opacity(colorScheme == .dark ? 0.22 : 0.14), lineWidth: 0.75)
+                    }
+                    .shadow(color: .black.opacity(0.22), radius: 14, y: 6)
+
                 Text("TailMesh")
-                    .font(.headline)
+                    .font(.system(.headline, design: .rounded, weight: .semibold))
                     .foregroundStyle(.secondary)
             }
         }
