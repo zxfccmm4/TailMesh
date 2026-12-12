@@ -45,7 +45,7 @@ struct IconPackManagerSheet: View {
 
                     if isImporting {
                         VStack(spacing: 6) {
-                            FlowingLinkBeam(state: .probing)
+                            InlineActivityBar()
                             Text("system.icon_packs.downloading")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)

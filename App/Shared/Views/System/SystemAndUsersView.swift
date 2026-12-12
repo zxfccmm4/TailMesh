@@ -4,6 +4,7 @@ import HeadscaleKit
 struct SystemAndUsersView: View {
     @Environment(AppStore.self) private var store
     @Environment(BiometricLockManager.self) private var lockManager
+    @Environment(TailMeshAssistantController.self) private var assistantController
 
     @State private var showCreateUser = false
     @State private var renamingUser: HSUser?
@@ -46,8 +47,8 @@ struct SystemAndUsersView: View {
             }
             .listStyle(.insetGrouped)
             .listSectionSpacing(.compact)
+            .scrollEdgeEffectStyle(.soft, for: .all)
             .navigationBarTitleDisplayMode(.large)
-            .trackFloatingAICompactOnScroll(store: store)
             .refreshable {
                 await store.refreshAll(silent: true)
             }
@@ -76,6 +77,12 @@ struct SystemAndUsersView: View {
         #endif
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
+                #if os(iOS)
+                AssistantToolbarButton(assistant: assistantController.manager) {
+                    store.presentAssistantSheet = true
+                }
+                #endif
+
                 Button {
                     Task { await store.refreshAll(silent: false) }
                 } label: {
@@ -83,7 +90,11 @@ struct SystemAndUsersView: View {
                         .symbolEffect(.rotate, value: store.isLoading)
                 }
                 .disabled(store.isLoading)
+            }
 
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+
+            ToolbarItem(placement: .primaryAction) {
                 Button {
                     AppleHaptics.light()
                     showCreateUser = true
@@ -143,22 +154,13 @@ struct SystemAndUsersView: View {
         let domain = store.effectiveMagicDNSDomain ?? unconfiguredText
 
         Section("system.section.control_plane") {
-            VStack(spacing: 10) {
+            VStack(spacing: 8) {
                 HStack(spacing: 12) {
-                    ZStack {
-                        LivePulseDot(
-                            color: healthy ? .green : (ov == nil ? .secondary : .red),
-                            isActive: healthy,
-                            size: 16,
-                            pulseScale: 2.1
-                        )
-                        .opacity(0.45)
-                        Image(systemName: healthy ? "checkmark.shield.fill" : "exclamationmark.triangle.fill")
-                            .font(.title3.weight(.semibold))
-                            .foregroundStyle(ov == nil ? Color.secondary : (healthy ? Color.green : Color.red))
-                    }
-                    .frame(width: 36, height: 36)
-                    .background((healthy ? Color.green : Color.red).opacity(0.12), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                    SettingsIconBadge(
+                        systemImage: healthy ? "checkmark.shield.fill" : "exclamationmark.triangle.fill",
+                        tint: ov == nil ? .gray : (healthy ? .green : .red),
+                        size: 36
+                    )
 
                     VStack(alignment: .leading, spacing: 2) {
                         Text(
@@ -168,32 +170,41 @@ struct SystemAndUsersView: View {
                                     ? String(localized: "nodes.status.control_plane_healthy", defaultValue: "Control plane running normally")
                                     : String(localized: "nodes.status.control_plane_unhealthy", defaultValue: "Control plane connection issue"))
                         )
-                            .font(.headline)
-                            .lineLimit(1)
+                        .font(.headline)
+                        .lineLimit(1)
+
                         Text(
                             ov?.databaseConnected == true
                                 ? String(localized: "system.overview.db_ok_online", defaultValue: "Database OK · \(store.onlineNodeCount)/\(store.nodes.count) online")
                                 : String(localized: "system.overview.checking_health", defaultValue: "Checking service health")
                         )
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
+                        .lineLimit(1)
                     }
 
                     Spacer()
 
-                    if let ver = ov?.version?.displayVersion {
-                        BadgePill(text: ver, tone: .accent, monospaced: true)
+                    HStack(spacing: 8) {
+                        if let ver = ov?.version?.displayVersion {
+                            Text(ver)
+                                .font(.caption.monospaced())
+                                .foregroundStyle(.secondary)
+                        }
+                        ControlPlaneLiveDot(
+                            color: ov == nil ? .secondary : (healthy ? .green : .red),
+                            isActive: healthy,
+                            size: 8
+                        )
                     }
                 }
 
                 if store.isLoading {
-                    FlowingLinkBeam(state: .probing)
+                    InlineActivityBar()
                         .transition(.opacity)
                 }
             }
             .padding(.vertical, 3)
-            .animation(AppleMotion.smooth, value: store.isLoading)
 
             if let ver = ov?.version {
                 let runtime = [ver.goVersion, ver.arch].compactMap { $0 }.joined(separator: " · ")

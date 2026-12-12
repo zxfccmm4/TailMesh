@@ -41,13 +41,10 @@ struct PreAuthKeysView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            VStack(spacing: 12) {
-                kpiGrid
-                filterStrip
-            }
-            .padding(.horizontal, 16)
-            .padding(.top, 12)
-            .padding(.bottom, 10)
+            filterStrip
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+                .background(.bar)
 
             Divider()
 
@@ -115,65 +112,26 @@ struct PreAuthKeysView: View {
         }
     }
 
-    private var kpiGrid: some View {
-        let all = store.preAuthKeys.count
-        let active = store.preAuthKeys.filter { $0.status() == .active }.count
-        let used = store.preAuthKeys.filter { $0.status() == .used }.count
-        let expired = store.preAuthKeys.filter { $0.status() == .expired }.count
-
-        return LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 260), spacing: 10)], spacing: 10) {
-            SummaryMetricTile(
-                title: String(localized: "keys.kpi.total", defaultValue: "Total Keys"),
-                value: "\(all)",
-                systemImage: "key.fill",
-                tint: .blue,
-                subtitle: String(localized: "keys.kpi.total_subtitle", defaultValue: "All active and past keys"),
-                isSelected: filter == .all
-            ) {
-                withAnimation(AppleMotion.snappy) { filter = .all }
-            }
-            SummaryMetricTile(
-                title: String(localized: "keys.kpi.active", defaultValue: "Active"),
-                value: "\(active)",
-                systemImage: "checkmark.circle.fill",
-                tint: active > 0 ? .green : .secondary,
-                subtitle: String(localized: "keys.kpi.active_subtitle", defaultValue: "Ready for new devices"),
-                isSelected: filter == .active
-            ) {
-                withAnimation(AppleMotion.snappy) { filter = .active }
-            }
-            SummaryMetricTile(
-                title: String(localized: "common.used", defaultValue: "Used"),
-                value: "\(used)",
-                systemImage: "server.rack",
-                tint: .secondary,
-                subtitle: String(localized: "keys.kpi.used_subtitle", defaultValue: "Consumed one-off keys"),
-                isSelected: filter == .used
-            ) {
-                withAnimation(AppleMotion.snappy) { filter = .used }
-            }
-            SummaryMetricTile(
-                title: String(localized: "common.expired", defaultValue: "Expired"),
-                value: "\(expired)",
-                systemImage: "clock",
-                tint: expired > 0 ? .orange : .secondary,
-                subtitle: String(localized: "keys.kpi.expired_subtitle", defaultValue: "Past expiry or revoked"),
-                isSelected: filter == .expired
-            ) {
-                withAnimation(AppleMotion.snappy) { filter = .expired }
-            }
-        }
-    }
-
     private var filterStrip: some View {
-        HStack {
-            Picker("common.filter_status", selection: $filter) {
-                ForEach(KeyFilter.allCases) { item in
-                    Text("\(item.title) (\(count(for: item)))").tag(item)
+        HStack(spacing: 8) {
+            ForEach(KeyFilter.allCases) { item in
+                let dot: Color? = {
+                    switch item {
+                    case .all: return nil
+                    case .active: return .green
+                    case .used: return .secondary
+                    case .expired: return .red
+                    }
+                }()
+                AppleFilterChip(
+                    title: item.title,
+                    count: count(for: item),
+                    dotColor: dot,
+                    isSelected: filter == item
+                ) {
+                    filter = (filter == item && item != .all) ? .all : item
                 }
             }
-            .pickerStyle(.segmented)
-            .frame(maxWidth: 420)
             Spacer()
         }
     }

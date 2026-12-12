@@ -111,7 +111,6 @@ final class AppStore {
     var presentAuthRegistrationSheet = false
     var presentIconPackManagerSheet = false
     var presentAssistantSheet = false
-    var isFloatingAICompact = false
 
     private var activeClient: HeadscaleClient?
     private var autoRefreshTask: Task<Void, Never>?

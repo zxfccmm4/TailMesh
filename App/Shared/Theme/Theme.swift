@@ -5,7 +5,7 @@ import UIKit
 import AppKit
 #endif
 
-/// Pure Apple Human Interface Guidelines semantic surfaces & helpers (iOS 26 / macOS 26).
+/// Pure Apple Human Interface Guidelines semantic surfaces & spacing tokens (iOS 26 / macOS 26).
 enum AppleSurface {
     static var groupedBackground: Color {
         #if os(iOS)
@@ -30,4 +30,22 @@ enum AppleSurface {
         Color.primary.opacity(0.06)
         #endif
     }
+
+    static var separator: Color {
+        #if os(iOS)
+        Color(uiColor: .separator)
+        #elseif os(macOS)
+        Color(nsColor: .separatorColor)
+        #endif
+    }
+}
+
+enum AppleRadius {
+    #if os(iOS)
+    static let card: CGFloat = 20
+    static let control: CGFloat = 12
+    #else
+    static let card: CGFloat = 14
+    static let control: CGFloat = 9
+    #endif
 }

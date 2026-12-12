@@ -2,7 +2,6 @@ import SwiftUI
 
 struct AppLockOverlayView: View {
     @Environment(BiometricLockManager.self) private var lockManager
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     @State private var shakeTrigger: CGFloat = 0
 
@@ -12,25 +11,13 @@ struct AppLockOverlayView: View {
                 .fill(.ultraThinMaterial)
                 .ignoresSafeArea()
 
-            VStack(spacing: 20) {
-                ZStack {
-                    if !reduceMotion {
-                        LivePulseDot(
-                            color: .accentColor,
-                            isActive: true,
-                            size: 64,
-                            pulseScale: 1.55
-                        )
-                        .opacity(0.28)
-                    }
-
-                    Image(systemName: lockManager.biometrySymbol)
-                        .font(.system(size: 42, weight: .medium))
-                        .foregroundStyle(.tint)
-                        .symbolEffect(.pulse, isActive: lockManager.isAuthenticating)
-                        .frame(width: 84, height: 84)
-                        .background(Color.accentColor.opacity(0.12), in: Circle())
-                }
+            VStack(spacing: 22) {
+                Image(systemName: lockManager.biometrySymbol)
+                    .font(.system(size: 40, weight: .medium))
+                    .foregroundStyle(.tint)
+                    .symbolEffect(.pulse, isActive: lockManager.isAuthenticating)
+                    .frame(width: 82, height: 82)
+                    .background(Color.accentColor.opacity(0.12), in: Circle())
 
                 VStack(spacing: 6) {
                     Text("security.locked.title")
@@ -41,9 +28,9 @@ struct AppLockOverlayView: View {
                             defaultValue: "Unlock with \(lockManager.biometryLabel) to manage your Tailnet and keys"
                         )
                     )
-                        .font(.subheadline)
-                        .foregroundStyle(.secondary)
-                        .multilineTextAlignment(.center)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                    .multilineTextAlignment(.center)
                 }
 
                 Button {
@@ -61,12 +48,12 @@ struct AppLockOverlayView: View {
                                 ? String(localized: "security.authenticating", defaultValue: "Authenticating…")
                                 : String(localized: "security.unlock_with", defaultValue: "Unlock with \(lockManager.biometryLabel)")
                         )
-                            .font(.headline)
+                        .font(.headline)
                     }
                     .padding(.horizontal, 16)
                     .padding(.vertical, 6)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.glassProminent)
                 .controlSize(.large)
                 .disabled(lockManager.isAuthenticating)
 
@@ -80,12 +67,7 @@ struct AppLockOverlayView: View {
             }
             .padding(28)
             .frame(maxWidth: 360)
-            .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 26, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 26, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.08), lineWidth: 0.5)
-            )
-            .shadow(color: .black.opacity(0.12), radius: 22, y: 10)
+            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
             .modifier(ShakeEffect(animatableData: shakeTrigger))
             .padding(24)
         }

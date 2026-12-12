@@ -4,6 +4,21 @@
 
 [English](./CHANGELOG.md) · **简体中文**
 
+## v0.4.0 - 2026-12-12
+
+### 新功能
+- **Apple iOS 26 / macOS 26 原生美学全量重构**：对齐 WWDC25 Liquid Glass 分层规范，引入 `GlassEffectContainer` 全屏拓扑悬浮玻璃 HUD、`ToolbarSpacer` 顶部工具栏岛屿分组、`.scrollEdgeEffectStyle(.soft)` 边缘柔和渐隐、`.buttonStyle(.glassProminent)` 主操作按钮以及 `.widgetAccentable()` 色调小组件适配。
+- **内容优先的节点管理与详情页**：iPhone 节点页精简为顶部紧凑控制面健康条与单排水平筛选胶囊，首屏即可浏览核心节点；点击节点升级为原生 `NavigationStack` Push 导航，节点详情采用类似 Find My / 通讯录的身份 Hero 与 4 键快捷操作栏。
+- **原生 AI 助手工具栏与底栏附件入口**：将 iPhone AI 助手收拢至右上角 Liquid Glass 工具栏，仅在后台流式回复或任务运行时于 TabBar 上方自动呈现原生 `.tabViewBottomAccessory` 状态胶囊。
+
+### 修复
+- **彻底解决在线动画掉帧与乱跑问题**：移除所有滚动列表与表格行内并发运行的 `LivePulseDot`（`repeatForever`）动画，杜绝 Cell 复用及父级隐式动画事务污染引发的状态点漂移、错位与 120Hz 滚动卡顿。
+- **消除 `List` 内 30fps `TimelineView` 与滚动状态写入开销**：将路由页内嵌拓扑卡改为零后台重绘的静态矢量预览（展开全屏拓扑后再按需播放轻盈数据流），用原生线性 `ProgressView` 替换所有 `FlowingLinkBeam`，并移除滚动时每帧写入 `@Observable AppStore` 的悬浮球监听。
+
+### 优化
+- **单点 GPU 原生呼吸指示与视觉减噪**：全页仅在控制面健康状态保留单点原生 `.symbolEffect(.breathe.plain)`，精简节点、路由、密钥保险库与系统设置页的重复筛选器、外描边与过多胶囊徽章；macOS 26 桌面端通过紧凑筛选栏与可折叠拓扑为表格释放更多工作区高度。
+- **5 语种多语言同步**：同步补齐新增界面的英语、简体中文、繁体中文、日语与韩语词条。
+
 ## v0.3.1 - 2026-12-12
 
 ### 优化

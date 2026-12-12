@@ -27,11 +27,9 @@ struct ServerListSheet: View {
                         ForEach(store.profiles) { profile in
                             let isCurrent = profile.id == store.selectedServerID
                             HStack(spacing: 12) {
-                                LivePulseDot(
-                                    color: profile.badgeColor.swiftUIColor,
-                                    isActive: isCurrent && store.overview?.healthy == true,
-                                    size: 10
-                                )
+                                Circle()
+                                    .fill(profile.badgeColor.swiftUIColor)
+                                    .frame(width: 10, height: 10)
 
                                 VStack(alignment: .leading, spacing: 3) {
                                     HStack(spacing: 6) {

@@ -49,8 +49,9 @@ struct MacMenuBarView: View {
             } else {
                 headerSection
                 if store.isLoading || store.isProbingLatency {
-                    FlowingLinkBeam(state: .probing)
+                    InlineActivityBar()
                         .padding(.horizontal, 12)
+                        .padding(.bottom, 6)
                 }
                 Divider()
 
@@ -124,7 +125,7 @@ struct MacMenuBarView: View {
                 }
             } label: {
                 HStack(spacing: 6) {
-                    LivePulseDot(
+                    ControlPlaneLiveDot(
                         color: store.overview?.healthy == true ? .green : .orange,
                         isActive: store.overview?.healthy == true,
                         size: 8
@@ -210,12 +211,15 @@ struct MacMenuBarView: View {
         let isCopied = copiedNodeKey == node.id
 
         return HStack(spacing: 8) {
-            NodeStatusDot(status: node.status(), animated: node.online)
-            NodeIconAvatar(
-                node: node,
-                assignment: store.nodeIconAssignment(for: node),
-                size: 26
-            )
+            ZStack(alignment: .bottomTrailing) {
+                NodeIconAvatar(
+                    node: node,
+                    assignment: store.nodeIconAssignment(for: node),
+                    size: 26
+                )
+                NodeStatusDot(status: node.status(), size: 7)
+                    .offset(x: 2, y: 2)
+            }
 
             VStack(alignment: .leading, spacing: 1) {
                 HStack(spacing: 4) {
@@ -238,7 +242,8 @@ struct MacMenuBarView: View {
             LatencyBadge(
                 online: node.online,
                 result: node.ipv4.flatMap { store.latencies[$0] },
-                isProbing: store.isProbingLatency
+                isProbing: store.isProbingLatency,
+                compactPlain: true
             )
 
             if let ip = node.ipv4 {

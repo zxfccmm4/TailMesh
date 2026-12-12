@@ -111,6 +111,7 @@ private struct TailMeshWidgetEntryView: View {
                 Circle()
                     .fill(s.healthy ? Color.green : Color.red)
                     .frame(width: 8, height: 8)
+                    .widgetAccentable()
                 Text(s.serverName)
                     .font(.caption.weight(.semibold))
                     .lineLimit(1)
@@ -118,6 +119,7 @@ private struct TailMeshWidgetEntryView: View {
                 Image(systemName: "network")
                     .font(.caption2.weight(.semibold))
                     .foregroundStyle(.blue)
+                    .widgetAccentable()
             }
 
             Spacer(minLength: 2)
@@ -365,6 +367,7 @@ private struct TailMeshWidgetEntryView: View {
                 Capsule()
                     .fill(Color.green.gradient)
                     .frame(width: max(ratio > 0 ? 6 : 0, geo.size.width * min(1, ratio)))
+                    .widgetAccentable()
             }
         }
         .frame(height: 5)
@@ -375,6 +378,7 @@ private struct TailMeshWidgetEntryView: View {
             Circle()
                 .fill(Color.green)
                 .frame(width: 6, height: 6)
+                .widgetAccentable()
             Text(node.name)
                 .font(.caption.weight(.medium))
                 .lineLimit(1)
@@ -398,6 +402,7 @@ private struct TailMeshWidgetEntryView: View {
             Text(value)
                 .font(.title3.weight(.bold).monospacedDigit())
                 .foregroundStyle(tint)
+                .widgetAccentable()
             Text(label)
                 .font(.caption2)
                 .foregroundStyle(.secondary)

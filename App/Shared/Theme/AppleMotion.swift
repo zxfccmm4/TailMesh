@@ -3,20 +3,17 @@ import SwiftUI
 import UIKit
 #endif
 
-// MARK: - Apple HIG Motion Curves & Transitions
+// MARK: - Apple HIG Motion Curves & Transitions (120Hz ProMotion Safe)
 
 enum AppleMotion {
-    /// Crisp interactive controls (toggles, filters, selections)
-    static let snappy = Animation.spring(response: 0.32, dampingFraction: 0.82)
+    /// Crisp interactive controls (toggles, filter chips, selections)
+    static let snappy = Animation.spring(response: 0.30, dampingFraction: 0.84)
 
-    /// Fluid layout morphs (expanding cards, inspector reveal, route graph focus)
-    static let smooth = Animation.spring(response: 0.44, dampingFraction: 0.86)
+    /// Fluid layout transitions (inspector reveal, selection bar, sheets)
+    static let smooth = Animation.spring(response: 0.42, dampingFraction: 0.88)
 
-    /// Playful confirmation feedback (success badges, unlock, key generated)
-    static let bouncy = Animation.spring(response: 0.38, dampingFraction: 0.68)
-
-    /// Subtle ambient breathing / connection waves
-    static let ambientPulse = Animation.easeInOut(duration: 2.2).repeatForever(autoreverses: false)
+    /// Confirmation feedback (toast banner, unlock feedback)
+    static let bouncy = Animation.spring(response: 0.36, dampingFraction: 0.72)
 }
 
 // MARK: - Native Haptics (iOS tactile feedback, no-op on macOS)
@@ -96,37 +93,7 @@ struct ShakeEffect: GeometryEffect {
     }
 }
 
-// MARK: - Smooth Staggered Entrance (Respects Reduce Motion)
-
-struct AppleEntranceModifier: ViewModifier {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let delay: Double
-    @State private var appeared = false
-
-    func body(content: Content) -> some View {
-        content
-            .opacity(appeared || reduceMotion ? 1 : 0)
-            .offset(y: appeared || reduceMotion ? 0 : 10)
-            .onAppear {
-                guard !appeared else { return }
-                if reduceMotion {
-                    appeared = true
-                } else {
-                    withAnimation(AppleMotion.smooth.delay(delay)) {
-                        appeared = true
-                    }
-                }
-            }
-    }
-}
-
-extension View {
-    func appleEntrance(delay: Double = 0) -> some View {
-        modifier(AppleEntranceModifier(delay: delay))
-    }
-}
-
-// MARK: - iOS 18+ Native Zoom Transition (macOS & Older iOS Fallback)
+// MARK: - Native Zoom Transition Helpers (iOS 26+)
 
 struct ZoomTransitionSourceModifier<ID: Hashable>: ViewModifier {
     let id: ID
@@ -136,7 +103,7 @@ struct ZoomTransitionSourceModifier<ID: Hashable>: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         #if os(iOS)
-        if #available(iOS 18.0, *), let namespace {
+        if let namespace {
             if let cornerRadius {
                 content.matchedTransitionSource(id: id, in: namespace) { source in
                     source
@@ -162,7 +129,7 @@ struct ZoomNavigationTransitionModifier<ID: Hashable>: ViewModifier {
     @ViewBuilder
     func body(content: Content) -> some View {
         #if os(iOS)
-        if #available(iOS 18.0, *), let namespace {
+        if let namespace {
             content.navigationTransition(.zoom(sourceID: sourceID, in: namespace))
         } else {
             content

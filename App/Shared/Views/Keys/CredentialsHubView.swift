@@ -19,6 +19,7 @@ struct CredentialsHubView: View {
     }
 
     @Environment(AppStore.self) private var store
+    @Environment(TailMeshAssistantController.self) private var assistantController
     @State private var selectedTab: TabKind = .preAuth
     @State private var showCreateAPIKey = false
     @State private var showCreateOAuthClient = false
@@ -81,10 +82,8 @@ struct CredentialsHubView: View {
         }
         .listStyle(.insetGrouped)
         .listSectionSpacing(.compact)
+        .scrollEdgeEffectStyle(.soft, for: .all)
         .navigationBarTitleDisplayMode(.large)
-        .trackFloatingAICompactOnScroll(store: store)
-        .animation(AppleMotion.snappy, value: selectedTab)
-        .animation(AppleMotion.snappy, value: preAuthFilter)
         .refreshable {
             await store.refreshAll(silent: true)
         }
@@ -97,6 +96,14 @@ struct CredentialsHubView: View {
                     Label("keys.hub.device_approval", systemImage: "person.badge.key")
                 }
 
+                AssistantToolbarButton(assistant: assistantController.manager) {
+                    store.presentAssistantSheet = true
+                }
+            }
+
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+
+            ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     AppleHaptics.light()
                     triggerPrimaryCreate()
@@ -205,33 +212,38 @@ struct CredentialsHubView: View {
             .sorted { (Int($0.id) ?? 0) > (Int($1.id) ?? 0) }
 
         Section {
-            LazyVGrid(
-                columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
-                spacing: 12
-            ) {
-                SummaryMetricTile(
-                    title: String(localized: "keys.kpi.active", defaultValue: "Active"),
-                    value: "\(active)",
-                    systemImage: "checkmark.circle.fill",
-                    tint: .green,
-                    subtitle: String(localized: "keys.preauth.footer_count", defaultValue: "\(all) key records"),
-                    isSelected: preAuthFilter == .active
-                ) {
-                    preAuthFilter = (preAuthFilter == .active) ? .all : .active
-                }
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 8) {
+                    AppleFilterChip(
+                        title: KeyFilter.all.title,
+                        count: all,
+                        isSelected: preAuthFilter == .all
+                    ) { preAuthFilter = .all }
 
-                SummaryMetricTile(
-                    title: String(localized: "keys.kpi.used_or_expired", defaultValue: "Used / Expired"),
-                    value: "\(used + expired)",
-                    systemImage: "clock.fill",
-                    tint: expired > 0 ? .orange : .secondary,
-                    subtitle: String(localized: "keys.kpi.used_expired_breakdown", defaultValue: "\(used) used · \(expired) expired"),
-                    isSelected: preAuthFilter == .expired
-                ) {
-                    preAuthFilter = (preAuthFilter == .expired) ? .all : .expired
+                    AppleFilterChip(
+                        title: KeyFilter.active.title,
+                        count: active,
+                        dotColor: .green,
+                        isSelected: preAuthFilter == .active
+                    ) { preAuthFilter = (preAuthFilter == .active) ? .all : .active }
+
+                    AppleFilterChip(
+                        title: KeyFilter.used.title,
+                        count: used,
+                        dotColor: .secondary,
+                        isSelected: preAuthFilter == .used
+                    ) { preAuthFilter = (preAuthFilter == .used) ? .all : .used }
+
+                    AppleFilterChip(
+                        title: KeyFilter.expired.title,
+                        count: expired,
+                        dotColor: .red,
+                        isSelected: preAuthFilter == .expired
+                    ) { preAuthFilter = (preAuthFilter == .expired) ? .all : .expired }
                 }
+                .padding(.horizontal, 1)
             }
-            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
+            .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0))
             .listRowBackground(Color.clear)
         }
 
@@ -273,7 +285,7 @@ struct CredentialsHubView: View {
                                 size: 30
                             )
 
-                            VStack(alignment: .leading, spacing: 4) {
+                            VStack(alignment: .leading, spacing: 3) {
                                 HStack(spacing: 6) {
                                     Text(key.user?.primaryLabel ?? "—")
                                         .font(.body.weight(.semibold))
@@ -283,7 +295,10 @@ struct CredentialsHubView: View {
                                         .foregroundStyle(.secondary)
                                     Spacer()
                                     if hasSaved {
-                                        BadgePill(text: String(localized: "keys.badge.viewable", defaultValue: "Viewable"), tone: .accent, icon: "eye")
+                                        Image(systemName: "lock.fill")
+                                            .font(.caption2.weight(.semibold))
+                                            .foregroundStyle(Color.accentColor)
+                                            .accessibilityLabel("keys.badge.viewable")
                                     }
                                     PreAuthStatusBadge(status: key.status())
                                 }
@@ -293,24 +308,10 @@ struct CredentialsHubView: View {
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
 
-                                HStack(spacing: 5) {
-                                    BadgePill(
-                                        text: key.reusable
-                                            ? String(localized: "keys.flag.reusable", defaultValue: "Reusable")
-                                            : String(localized: "keys.flag.one_off", defaultValue: "One-off"),
-                                        tone: key.reusable ? .accent : .neutral
-                                    )
-                                    if key.ephemeral {
-                                        BadgePill(text: String(localized: "keys.flag.ephemeral", defaultValue: "Ephemeral"), tone: .warning)
-                                    }
-                                    ForEach(key.aclTags.prefix(1), id: \.self) { tag in
-                                        BadgePill(text: tag, tone: .neutral, monospaced: true)
-                                    }
-                                    Spacer()
-                                    Text(TimeDisplay.absolute(key.expiration))
-                                        .font(.caption2)
-                                        .foregroundStyle(.tertiary)
-                                }
+                                Text(preAuthMetadataSummary(for: key))
+                                    .font(.caption2)
+                                    .foregroundStyle(.tertiary)
+                                    .lineLimit(1)
                             }
 
                             Image(systemName: "chevron.right")
@@ -332,27 +333,28 @@ struct CredentialsHubView: View {
                 }
             }
         } header: {
-            HStack {
-                Text(String(localized: "common.section_count", defaultValue: "\(preAuthFilter.title) (\(filtered.count))"))
-                Spacer()
-                Menu {
-                    Picker("common.filter_status", selection: $preAuthFilter) {
-                        ForEach(KeyFilter.allCases) { item in
-                            Text(item.title).tag(item)
-                        }
-                    }
-                } label: {
-                    HStack(spacing: 3) {
-                        Text("common.filter")
-                        Image(systemName: "line.3.horizontal.decrease.circle")
-                    }
-                    .font(.caption.weight(.medium))
-                    .textCase(nil)
-                }
-            }
+            Text(String(localized: "common.section_count", defaultValue: "\(preAuthFilter.title) (\(filtered.count))"))
         } footer: {
             Text("keys.preauth.footer_ios_hint")
         }
+    }
+
+    private func preAuthMetadataSummary(for key: HSPreAuthKey) -> String {
+        var parts: [String] = [
+            key.reusable
+                ? String(localized: "keys.flag.reusable", defaultValue: "Reusable")
+                : String(localized: "keys.flag.one_off", defaultValue: "One-off")
+        ]
+        if key.ephemeral {
+            parts.append(String(localized: "keys.flag.ephemeral", defaultValue: "Ephemeral"))
+        }
+        if let tag = key.aclTags.first {
+            parts.append(tag)
+        }
+        if key.expiration != nil {
+            parts.append(TimeDisplay.absolute(key.expiration))
+        }
+        return parts.joined(separator: " · ")
     }
 
     @ViewBuilder
@@ -390,7 +392,10 @@ struct CredentialsHubView: View {
                                         .lineLimit(1)
                                     Spacer()
                                     if hasSaved {
-                                        BadgePill(text: String(localized: "keys.badge.viewable", defaultValue: "Viewable"), tone: .accent, icon: "eye")
+                                        Image(systemName: "lock.fill")
+                                            .font(.caption2.weight(.semibold))
+                                            .foregroundStyle(Color.accentColor)
+                                            .accessibilityLabel("keys.badge.viewable")
                                     }
                                     BadgePill(
                                         text: key.isExpired()
@@ -479,7 +484,10 @@ struct CredentialsHubView: View {
                                         .lineLimit(1)
                                     Spacer()
                                     if hasSaved {
-                                        BadgePill(text: String(localized: "keys.badge.viewable", defaultValue: "Viewable"), tone: .accent, icon: "eye")
+                                        Image(systemName: "lock.fill")
+                                            .font(.caption2.weight(.semibold))
+                                            .foregroundStyle(Color.accentColor)
+                                            .accessibilityLabel("keys.badge.viewable")
                                     }
                                     BadgePill(
                                         text: client.isActive()

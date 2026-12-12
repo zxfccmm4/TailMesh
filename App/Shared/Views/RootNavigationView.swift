@@ -9,7 +9,11 @@ struct RootNavigationView: View {
     #if os(iOS)
     @Environment(\.horizontalSizeClass) private var horizontalSizeClass
     #endif
-    @Namespace private var zoomNamespace
+
+    private var hasActiveAssistantWork: Bool {
+        assistantController.manager.activeSession.isStreaming
+            || assistantController.manager.backgroundActivityCount > 0
+    }
 
     var body: some View {
         @Bindable var bindableStore = store
@@ -46,7 +50,7 @@ struct RootNavigationView: View {
 
             if lockManager.isLocked {
                 AppLockOverlayView()
-                    .transition(.opacity.combined(with: .scale(scale: 1.02)))
+                    .transition(.opacity.combined(with: .scale(scale: 1.01)))
             }
         }
         .animation(AppleMotion.smooth, value: lockManager.isLocked)
@@ -79,7 +83,6 @@ struct RootNavigationView: View {
             #if os(iOS)
             .presentationDragIndicator(.visible)
             #endif
-            .zoomNavigationTransition(sourceID: FloatingAssistantTransitionID.button, in: zoomNamespace)
         }
         .onOpenURL { url in
             store.handleDeepLink(url)
@@ -114,12 +117,10 @@ struct RootNavigationView: View {
         }
     }
 
-    // MARK: - macOS & iPadOS NavigationSplitView
+    // MARK: - macOS 26 Tahoe & iPadOS 26 NavigationSplitView
 
     private var splitWorkspace: some View {
-        @Bindable var bindableStore = store
-
-        return NavigationSplitView {
+        NavigationSplitView {
             List(selection: Binding<AppSection?>(
                 get: { store.activeSection },
                 set: { if let newValue = $0 { store.activeSection = newValue } }
@@ -138,9 +139,9 @@ struct RootNavigationView: View {
 
                 if let ov = store.overview {
                     Section("nav.sidebar.current_instance") {
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack(spacing: 6) {
-                                LivePulseDot(
+                        VStack(alignment: .leading, spacing: 5) {
+                            HStack(spacing: 7) {
+                                ControlPlaneLiveDot(
                                     color: ov.healthy ? .green : .red,
                                     isActive: ov.healthy,
                                     size: 7
@@ -150,9 +151,11 @@ struct RootNavigationView: View {
                                         ? String(localized: "nav.status.healthy", defaultValue: "Control plane healthy")
                                         : String(localized: "nav.status.unhealthy", defaultValue: "Connection issue")
                                 )
-                                    .font(.caption.weight(.medium))
+                                .font(.caption.weight(.medium))
                                 Spacer()
-                                BadgePill(text: ov.capabilities.generation.rawValue, tone: .accent, monospaced: true)
+                                Text(ov.capabilities.generation.rawValue)
+                                    .font(.caption2.monospaced().weight(.semibold))
+                                    .foregroundStyle(Color.accentColor)
                             }
                             if let ver = ov.version?.displayVersion {
                                 Text(ver)
@@ -180,21 +183,10 @@ struct RootNavigationView: View {
                 offlineOrErrorBanner
                 sectionView(for: store.activeSection)
             }
-            .overlay {
-                FloatingAssistantOverlay(
-                    assistant: assistantController.manager,
-                    isVisible: store.activeSection != .assistant && !lockManager.isLocked,
-                    isScrollMinimized: false,
-                    topClearance: 20,
-                    bottomClearance: 22
-                ) {
-                    store.activeSection = .assistant
-                }
-            }
         }
     }
 
-    // MARK: - iPhone OS 26 TabView (with Standalone Floating Liquid Glass AI Button)
+    // MARK: - iPhone iOS 26 Floating Liquid Glass TabView
 
     #if os(iOS)
     private var compactTabWorkspace: some View {
@@ -243,20 +235,12 @@ struct RootNavigationView: View {
             }
         }
         .tabBarMinimizeBehavior(.onScrollDown)
-        .overlay {
-            FloatingAssistantOverlay(
-                assistant: assistantController.manager,
-                isVisible: !lockManager.isLocked,
-                isScrollMinimized: store.isFloatingAICompact,
-                topClearance: 68,
-                bottomClearance: 76,
-                zoomNamespace: zoomNamespace
-            ) {
+        .assistantBottomAccessory(isEnabled: hasActiveAssistantWork && !lockManager.isLocked) {
+            AssistantTabAccessoryView(assistant: assistantController.manager) {
                 store.presentAssistantSheet = true
             }
         }
         .onChange(of: store.activeSection) { _, _ in
-            store.isFloatingAICompact = false
             AppleHaptics.selection()
         }
     }
@@ -272,12 +256,6 @@ struct RootNavigationView: View {
                     } label: {
                         Label(profile.name, systemImage: profile.id == store.selectedServerID ? "checkmark.circle.fill" : "circle")
                     }
-                }
-                Divider()
-                Button {
-                    store.presentAssistantSheet = true
-                } label: {
-                    Label("menu.ai_assistant", systemImage: "sparkles")
                 }
                 Divider()
                 Button {
@@ -302,7 +280,6 @@ struct RootNavigationView: View {
                         .font(.caption2.weight(.semibold))
                         .foregroundStyle(.secondary)
                 }
-                .frame(height: 22)
                 .fixedSize()
             }
         }
@@ -338,11 +315,9 @@ struct RootNavigationView: View {
             }
         } label: {
             HStack(spacing: 10) {
-                LivePulseDot(
-                    color: (store.selectedProfile?.badgeColor ?? .blue).swiftUIColor,
-                    isActive: store.overview?.healthy == true,
-                    size: 9
-                )
+                Circle()
+                    .fill((store.selectedProfile?.badgeColor ?? .blue).swiftUIColor)
+                    .frame(width: 9, height: 9)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(store.selectedProfile?.name ?? String(localized: "nav.no_server_selected", defaultValue: "No Server Selected"))
                         .font(.subheadline.weight(.semibold))
@@ -437,18 +412,17 @@ struct RootNavigationView: View {
     }
 }
 
-// MARK: - Welcome Onboarding (Animated Apple Mesh Hero)
+// MARK: - Welcome Onboarding (Calm Apple Setup Assistant Style)
 
 private struct WelcomeOnboardingView: View {
     @Environment(AppStore.self) private var store
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 24) {
-                Spacer(minLength: 20)
+            VStack(spacing: 26) {
+                Spacer(minLength: 24)
 
-                MeshConstellationHero()
-                    .appleEntrance(delay: 0.04)
+                MeshEmblemHero()
 
                 VStack(spacing: 8) {
                     Text("onboarding.welcome.title")
@@ -459,9 +433,8 @@ private struct WelcomeOnboardingView: View {
                         .multilineTextAlignment(.center)
                         .frame(maxWidth: 420)
                 }
-                .appleEntrance(delay: 0.12)
 
-                VStack(alignment: .leading, spacing: 14) {
+                VStack(alignment: .leading, spacing: 16) {
                     featureRow(
                         icon: "point.3.connected.trianglepath.dotted",
                         tint: .blue,
@@ -483,12 +456,7 @@ private struct WelcomeOnboardingView: View {
                 }
                 .padding(20)
                 .background(AppleSurface.cardBackground, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
-                .overlay(
-                    RoundedRectangle(cornerRadius: 22, style: .continuous)
-                        .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5)
-                )
                 .frame(maxWidth: 480)
-                .appleEntrance(delay: 0.20)
 
                 Button {
                     AppleHaptics.medium()
@@ -496,23 +464,23 @@ private struct WelcomeOnboardingView: View {
                 } label: {
                     Label("onboarding.welcome.add_server", systemImage: "plus.circle.fill")
                         .font(.headline)
-                        .frame(maxWidth: 320)
+                        .frame(maxWidth: 300)
                         .padding(.vertical, 6)
                 }
-                .buttonStyle(.borderedProminent)
+                .buttonStyle(.glassProminent)
                 .controlSize(.large)
-                .appleEntrance(delay: 0.28)
 
-                Spacer(minLength: 20)
+                Spacer(minLength: 24)
             }
             .padding(24)
             .frame(maxWidth: .infinity)
         }
         .background(AppleSurface.groupedBackground.ignoresSafeArea())
+        .scrollEdgeEffectStyle(.soft, for: .all)
     }
 
     private func featureRow(icon: String, tint: Color, title: String, detail: String) -> some View {
-        HStack(alignment: .top, spacing: 13) {
+        HStack(alignment: .top, spacing: 14) {
             SettingsIconBadge(systemImage: icon, tint: tint, size: 32)
             VStack(alignment: .leading, spacing: 2) {
                 Text(title)
@@ -520,7 +488,32 @@ private struct WelcomeOnboardingView: View {
                 Text(detail)
                     .font(.caption)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
 }
+
+#if os(iOS)
+private extension View {
+    @ViewBuilder
+    func assistantBottomAccessory<Accessory: View>(
+        isEnabled: Bool,
+        @ViewBuilder content: () -> Accessory
+    ) -> some View {
+        if #available(iOS 26.1, *) {
+            self.tabViewBottomAccessory(isEnabled: isEnabled, content: content)
+        } else {
+            self.overlay(alignment: .bottom) {
+                if isEnabled {
+                    content()
+                        .glassEffect(.regular.interactive(), in: .capsule)
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 64)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                }
+            }
+        }
+    }
+}
+#endif

@@ -4,6 +4,21 @@ All notable changes to **TailMesh** are documented in this file.
 
 **English** · [简体中文](./CHANGELOG.zh-CN.md)
 
+## v0.4.0 - 2026-12-12
+
+### Features
+- **Full Apple iOS 26 / macOS 26 Native UI Redesign**: Aligned across all screens with WWDC25 Liquid Glass layering, adopting `GlassEffectContainer` for the full-screen topology HUD, `ToolbarSpacer` grouped glass toolbars, `.scrollEdgeEffectStyle(.soft)` scroll transitions, `.buttonStyle(.glassProminent)` primary actions, and `.widgetAccentable()` tinted widget support.
+- **Content-First Nodes & Contacts/Find My-Inspired Detail Inspector**: Replaced oversized 2x2 KPI tile walls on iPhone with a single compact control-plane health strip and horizontal filter chip rail so nodes appear immediately above the fold; upgraded iPhone node details to native `NavigationStack` push navigation with a centered identity hero and 4-button quick action bar.
+- **Native AI Toolbar & Tab Bottom Accessory**: Moved the iPhone AI Assistant trigger into the native Liquid Glass toolbar and added an automatic `.tabViewBottomAccessory` live status capsule when the assistant is streaming or running background tasks.
+
+### Fixes
+- **Eliminated Online Indicator Frame Drops & Jumping Animations**: Removed per-row `LivePulseDot` (`repeatForever`) animations across node lists, route rows, server lists, and macOS menu bar items, preventing cell-reuse transaction leakage, offset drift, and 120Hz scrolling stutter.
+- **Removed Idle 30fps `TimelineView` & Per-Frame Scroll Store Writes**: Switched inline route topology previews to zero-CPU static vector rendering (reserving live packet flow for full-screen topology when active), replaced `FlowingLinkBeam` with native linear `ProgressView`, and removed scroll-geometry mutations on `@Observable AppStore`.
+
+### Improvements
+- **GPU-Native Status Motion & Reduced Visual Clutter**: Replaced custom pulse loops with a single GPU-accelerated `.symbolEffect(.breathe.plain)` on control-plane status headers, streamlined duplicate filters and excessive pill badges across Routes, Keys Vault, ACL Policy, and System Settings, and reclaimed vertical workspace height for macOS 26 tables.
+- **5-Language Localization Sync**: Added complete `en`, `zh-Hans`, `zh-Hant`, `ja`, and `ko` translations for all new UI strings.
+
 ## v0.3.1 - 2026-12-12
 
 ### Improvements

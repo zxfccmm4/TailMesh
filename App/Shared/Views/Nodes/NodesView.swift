@@ -19,6 +19,26 @@ enum NodeFilter: String, CaseIterable, Identifiable {
         case .expired: return String(localized: "common.expired", defaultValue: "Expired")
         }
     }
+
+    var shortChipTitle: String {
+        switch self {
+        case .all: return String(localized: "common.all", defaultValue: "All")
+        case .online: return String(localized: "common.online", defaultValue: "Online")
+        case .offline: return String(localized: "common.offline", defaultValue: "Offline")
+        case .pending: return String(localized: "routes.status.pending", defaultValue: "Pending")
+        case .expired: return String(localized: "common.expired", defaultValue: "Expired")
+        }
+    }
+
+    var dotColor: Color? {
+        switch self {
+        case .all: return nil
+        case .online: return .green
+        case .offline: return .secondary
+        case .pending: return .orange
+        case .expired: return .red
+        }
+    }
 }
 
 enum NodeSortOrder: String, CaseIterable, Identifiable {
@@ -43,14 +63,13 @@ enum NodeSortOrder: String, CaseIterable, Identifiable {
 
 struct NodesView: View {
     @Environment(AppStore.self) private var store
-    @Namespace private var zoomNamespace
+    @Environment(TailMeshAssistantController.self) private var assistantController
 
     @State private var searchText = ""
     @State private var filter: NodeFilter = .all
     @State private var sortOrder: NodeSortOrder = .status
     @State private var selectedNodeID: HSNode.ID?
     @State private var showInspector = false
-    @State private var iosDetailNode: HSNode?
 
     @State private var renamingNode: HSNode?
     @State private var routingNode: HSNode?
@@ -150,35 +169,6 @@ struct NodesView: View {
             NodeIconPickerSheet(node: node)
                 .environment(store)
         }
-        .sheet(item: $iosDetailNode) { node in
-            NavigationStack {
-                NodeDetailInspector(
-                    node: store.nodes.first(where: { $0.id == node.id }) ?? node,
-                    onCustomizeIcon: { target in
-                        iosDetailNode = nil
-                        Task { @MainActor in
-                            try? await Task.sleep(for: .milliseconds(180))
-                            iconPickingNode = target
-                        }
-                    },
-                    onRename: { renamingNode = $0 },
-                    onRoutes: { routingNode = $0 },
-                    onTags: { taggingNode = $0 },
-                    onExpiry: { expiringNode = $0 },
-                    onDelete: {
-                        iosDetailNode = nil
-                        deletingNode = $0
-                    }
-                )
-                .environment(store)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) {
-                        Button("common.done") { iosDetailNode = nil }
-                    }
-                }
-            }
-            .zoomNavigationTransition(sourceID: node.id, in: zoomNamespace)
-        }
         .confirmationDialog(
             String(localized: "nodes.delete_confirm.title", defaultValue: "Delete node “\(deletingNode?.displayName ?? "")”?"),
             isPresented: Binding(
@@ -204,82 +194,20 @@ struct NodesView: View {
         }
     }
 
-    // MARK: - iOS Pure Apple HIG List (Reminders / Home / Settings Language)
+    // MARK: - iOS 26 Content-First Native List (Zero Per-Row Animations, 120Hz Smooth)
 
     #if os(iOS)
     private var iOSAppleNativeContent: some View {
         List {
-            // 1. Apple Reminders / Home 2x2 Summary Grid
-            Section {
-                LazyVGrid(
-                    columns: [
-                        GridItem(.flexible(), spacing: 12),
-                        GridItem(.flexible(), spacing: 12)
-                    ],
-                    spacing: 12
-                ) {
-                    SummaryMetricTile(
-                        title: String(localized: "nodes.kpi.online", defaultValue: "Online Nodes"),
-                        value: "\(store.onlineNodeCount)",
-                        systemImage: "circle.inset.filled",
-                        tint: .green,
-                        subtitle: String(localized: "nodes.kpi.offline_count", defaultValue: "\(store.offlineNodeCount) offline"),
-                        isSelected: filter == .online
-                    ) {
-                        toggleFilter(.online)
-                    }
-
-                    SummaryMetricTile(
-                        title: String(localized: "nodes.kpi.all", defaultValue: "All Nodes"),
-                        value: "\(store.nodes.count)",
-                        systemImage: "server.rack",
-                        tint: .blue,
-                        subtitle: String(localized: "nodes.kpi.exit_count", defaultValue: "\(store.exitNodeCount) exit nodes"),
-                        isSelected: filter == .all
-                    ) {
-                        withAnimation(.snappy) { filter = .all }
-                    }
-
-                    SummaryMetricTile(
-                        title: String(localized: "nodes.filter.pending", defaultValue: "Pending Routes"),
-                        value: "\(store.pendingRouteCount)",
-                        systemImage: "point.3.connected.trianglepath.dotted",
-                        tint: .orange,
-                        subtitle: store.pendingRouteCount > 0
-                            ? String(localized: "nodes.kpi.pending_tap_filter", defaultValue: "Tap to filter")
-                            : String(localized: "nodes.kpi.all_approved", defaultValue: "All approved"),
-                        isSelected: filter == .pending
-                    ) {
-                        toggleFilter(.pending)
-                    }
-
-                    SummaryMetricTile(
-                        title: String(localized: "common.expired", defaultValue: "Expired"),
-                        value: "\(store.expiredNodeCount)",
-                        systemImage: "clock.badge.exclamationmark",
-                        tint: .red,
-                        subtitle: store.expiredNodeCount > 0
-                            ? String(localized: "nodes.kpi.reauth_needed", defaultValue: "Re-auth required")
-                            : String(localized: "nodes.kpi.all_valid", defaultValue: "All valid"),
-                        isSelected: filter == .expired
-                    ) {
-                        toggleFilter(.expired)
-                    }
-                }
-                .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
-                .listRowBackground(Color.clear)
-            }
-
-            // 2. Live Control-Plane Connection Status Strip
+            // 1. Compact Control-Plane Health Strip (Single GPU Breathe Dot)
             if let ov = store.overview {
                 Section {
-                    VStack(spacing: 10) {
-                        HStack(spacing: 10) {
-                            LivePulseDot(
+                    VStack(spacing: 8) {
+                        HStack(spacing: 11) {
+                            ControlPlaneLiveDot(
                                 color: store.isLoading || store.isProbingLatency ? .blue : (ov.healthy ? .green : .red),
                                 isActive: ov.healthy || store.isLoading || store.isProbingLatency,
-                                size: 9,
-                                pulseScale: 2.3
+                                size: 9
                             )
 
                             VStack(alignment: .leading, spacing: 2) {
@@ -290,21 +218,16 @@ struct NodesView: View {
                                             ? String(localized: "nodes.status.control_plane_healthy", defaultValue: "Control plane running normally")
                                             : String(localized: "nodes.status.control_plane_unhealthy", defaultValue: "Control plane connection issue"))
                                 )
-                                .font(.subheadline.weight(.medium))
-                                .contentTransition(.interpolate)
+                                .font(.subheadline.weight(.semibold))
+                                .lineLimit(1)
 
-                                if let domain = store.effectiveMagicDNSDomain {
-                                    Text(domain)
-                                        .font(.caption.monospaced())
-                                        .foregroundStyle(.secondary)
-                                }
+                                Text(healthStripSubtitle)
+                                    .font(.caption.monospacedDigit())
+                                    .foregroundStyle(.secondary)
+                                    .lineLimit(1)
                             }
 
-                            Spacer()
-
-                            if let ver = ov.version?.displayVersion {
-                                BadgePill(text: ver, tone: .neutral, monospaced: true)
-                            }
+                            Spacer(minLength: 6)
 
                             Button {
                                 AppleHaptics.light()
@@ -314,7 +237,7 @@ struct NodesView: View {
                                     .font(.subheadline.weight(.semibold))
                                     .foregroundStyle(Color.accentColor)
                                     .symbolEffect(.variableColor.iterative, isActive: store.isProbingLatency)
-                                    .frame(width: 30, height: 30)
+                                    .frame(width: 32, height: 32)
                                     .background(Color.accentColor.opacity(0.11), in: Circle())
                             }
                             .buttonStyle(.plain)
@@ -323,17 +246,38 @@ struct NodesView: View {
                         }
 
                         if store.isProbingLatency || store.isLoading {
-                            FlowingLinkBeam(state: .probing)
-                                .transition(.opacity.combined(with: .move(edge: .top)))
+                            InlineActivityBar()
                         }
                     }
                     .padding(.vertical, 2)
-                    .animation(AppleMotion.smooth, value: store.isProbingLatency)
-                    .animation(AppleMotion.smooth, value: store.isLoading)
                 }
             }
 
-            // 3. Filter & Node List
+            // 2. Single Horizontal Filter Chip Rail (Apple Home / Mail iOS 26 Style)
+            Section {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(NodeFilter.allCases) { item in
+                            let itemCount = count(for: item)
+                            if item == .all || item == .online || item == .offline || itemCount > 0 || filter == item {
+                                AppleFilterChip(
+                                    title: item.shortChipTitle,
+                                    count: itemCount,
+                                    dotColor: item.dotColor,
+                                    isSelected: filter == item
+                                ) {
+                                    toggleFilter(item)
+                                }
+                            }
+                        }
+                    }
+                    .padding(.horizontal, 1)
+                }
+                .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0))
+                .listRowBackground(Color.clear)
+            }
+
+            // 3. Crisp Node List (Static Status Dots, Native Push Navigation)
             Section {
                 if filteredNodes.isEmpty {
                     ContentUnavailableView(
@@ -350,13 +294,9 @@ struct NodesView: View {
                     .listRowBackground(Color.clear)
                 } else {
                     ForEach(filteredNodes) { node in
-                        Button {
-                            iosDetailNode = node
-                        } label: {
+                        NavigationLink(value: node.id) {
                             iOSNativeNodeRow(node)
                         }
-                        .tint(.primary)
-                        .zoomTransitionSource(id: node.id, in: zoomNamespace)
                         .swipeActions(edge: .leading, allowsFullSwipe: true) {
                             if let ip = node.ipv4 {
                                 Button {
@@ -397,19 +337,11 @@ struct NodesView: View {
                 HStack {
                     Text(String(localized: "common.section_count", defaultValue: "\(filter.title) (\(filteredNodes.count))"))
                     Spacer()
-                    Menu {
-                        Picker("common.filter_status", selection: $filter) {
-                            ForEach(NodeFilter.allCases) { item in
-                                Text(String(localized: "common.section_count", defaultValue: "\(item.title) (\(count(for: item)))")).tag(item)
-                            }
-                        }
-                    } label: {
-                        HStack(spacing: 3) {
-                            Text("common.filter")
-                            Image(systemName: "line.3.horizontal.decrease.circle")
-                        }
-                        .font(.caption.weight(.medium))
-                        .textCase(nil)
+                    if sortOrder != .status {
+                        Text(sortOrder.title)
+                            .font(.caption2)
+                            .foregroundStyle(.tertiary)
+                            .textCase(nil)
                     }
                 }
             } footer: {
@@ -425,21 +357,47 @@ struct NodesView: View {
         }
         .listStyle(.insetGrouped)
         .listSectionSpacing(.compact)
+        .scrollEdgeEffectStyle(.soft, for: .all)
         .navigationBarTitleDisplayMode(.large)
-        .trackFloatingAICompactOnScroll(store: store)
-        .animation(AppleMotion.snappy, value: filter)
-        .animation(AppleMotion.snappy, value: sortOrder)
+        .navigationDestination(for: HSNode.ID.self) { nodeID in
+            if let liveNode = store.nodes.first(where: { $0.id == nodeID }) {
+                NodeDetailInspector(
+                    node: liveNode,
+                    onCustomizeIcon: { iconPickingNode = $0 },
+                    onRename: { renamingNode = $0 },
+                    onRoutes: { routingNode = $0 },
+                    onTags: { taggingNode = $0 },
+                    onExpiry: { expiringNode = $0 },
+                    onDelete: { deletingNode = $0 }
+                )
+                .environment(store)
+            } else {
+                ContentUnavailableView(
+                    "nodes.empty.no_match_title",
+                    systemImage: "server.rack"
+                )
+            }
+        }
         .refreshable {
             await store.refreshAll(silent: true)
         }
         .toolbar {
             ToolbarItemGroup(placement: .topBarTrailing) {
                 Button {
+                    AppleHaptics.light()
                     store.presentAuthRegistrationSheet = true
                 } label: {
                     Label("nodes.toolbar.register_approve", systemImage: "person.badge.key")
                 }
 
+                AssistantToolbarButton(assistant: assistantController.manager) {
+                    store.presentAssistantSheet = true
+                }
+            }
+
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+
+            ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Picker("nodes.toolbar.sort_order", selection: $sortOrder) {
                         ForEach(NodeSortOrder.allCases) { order in
@@ -461,11 +419,6 @@ struct NodesView: View {
                     }
                     Divider()
                     Button {
-                        store.presentAssistantSheet = true
-                    } label: {
-                        Label("menu.ai_assistant", systemImage: "sparkles")
-                    }
-                    Button {
                         store.presentIconPackManagerSheet = true
                     } label: {
                         Label("nodes.toolbar.manage_icon_packs", systemImage: "photo.stack")
@@ -477,40 +430,60 @@ struct NodesView: View {
         }
     }
 
+    private var healthStripSubtitle: String {
+        var parts = [
+            String(localized: "menubar.online_ratio", defaultValue: "\(store.onlineNodeCount)/\(store.nodes.count) online")
+        ]
+        if let domain = store.effectiveMagicDNSDomain, !domain.isEmpty {
+            parts.append(domain)
+        } else if let ver = store.overview?.version?.displayVersion {
+            parts.append(ver)
+        }
+        return parts.joined(separator: " · ")
+    }
+
     private func iOSNativeNodeRow(_ node: HSNode) -> some View {
-        HStack(spacing: 10) {
+        HStack(spacing: 12) {
             ZStack(alignment: .bottomTrailing) {
                 NodeIconAvatar(
                     node: node,
                     assignment: store.nodeIconAssignment(for: node),
-                    size: 32
+                    size: 36
                 )
-                NodeStatusDot(status: node.status(), animated: node.online)
-                    .offset(x: 3, y: 3)
+                NodeStatusDot(
+                    status: node.status(),
+                    size: 9,
+                    ringColor: AppleSurface.cardBackground
+                )
+                .offset(x: 2, y: 2)
             }
 
-            VStack(alignment: .leading, spacing: 3) {
+            VStack(alignment: .leading, spacing: 2.5) {
                 HStack(spacing: 6) {
                     Text(node.displayName)
                         .font(.body.weight(.semibold))
                         .foregroundStyle(.primary)
                         .lineLimit(1)
-                    if node.isExitNode {
+
+                    if !node.pendingRoutes.isEmpty {
+                        BadgePill(
+                            text: String(localized: "nodes.badge.pending_count", defaultValue: "\(node.pendingRoutes.count) pending"),
+                            tone: .warning
+                        )
+                    } else if node.isExitNode {
                         BadgePill(text: String(localized: "common.exit", defaultValue: "Exit"), tone: .accent)
-                    } else if !node.pendingRoutes.isEmpty {
-                        BadgePill(text: String(localized: "nodes.badge.pending_count", defaultValue: "\(node.pendingRoutes.count) pending"), tone: .warning)
                     }
                 }
 
                 Text(iOSSubtitle(for: node))
-                    .font(.caption)
+                    .font(.footnote)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
 
             Spacer(minLength: 6)
 
-            VStack(alignment: .trailing, spacing: 3) {
+            VStack(alignment: .trailing, spacing: 2.5) {
                 if let ip = node.ipv4 {
                     Text(ip)
                         .font(.subheadline.monospaced().monospacedDigit())
@@ -519,10 +492,6 @@ struct NodesView: View {
                 }
                 iOSStatusCaption(for: node)
             }
-
-            Image(systemName: "chevron.right")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.tertiary)
         }
         .padding(.vertical, 3)
     }
@@ -531,14 +500,14 @@ struct NodesView: View {
     private func iOSStatusCaption(for node: HSNode) -> some View {
         if node.isExpired() {
             Text("common.expired")
-                .font(.caption)
+                .font(.caption.weight(.medium))
                 .foregroundStyle(.red)
         } else if node.online {
             if let ip = node.ipv4, case .measured(let ms) = store.latencies[ip] {
                 let formatted = ms < 10 ? String(format: "%.1f ms", ms) : String(format: "%.0f ms", ms)
                 Text(formatted)
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(ms < 60 ? .green : .orange)
+                    .font(.caption.monospacedDigit().weight(.medium))
+                    .foregroundStyle(ms < 45 ? .green : (ms < 120 ? Color.accentColor : .orange))
             } else {
                 Text("common.online")
                     .font(.caption)
@@ -552,79 +521,70 @@ struct NodesView: View {
     }
 
     private func iOSSubtitle(for node: HSNode) -> String {
-        var parts: [String] = ["#\(node.id)"]
+        var parts: [String] = []
         if let os = node.enrichment?.osDisplayName, !os.isEmpty {
             parts.append(os)
         }
         parts.append(node.userLabel)
-        if let firstTag = node.tags.first {
-            parts.append(firstTag)
-        }
+        parts.append("#\(node.id)")
         return parts.joined(separator: " · ")
     }
     #endif
 
-    // MARK: - macOS Native HIG Workspace
+    // MARK: - macOS 26 Tahoe Native Workspace (Compact Filter Strip + Full-Bleed Table + Inspector)
 
     #if os(macOS)
     private var macOSContent: some View {
         VStack(spacing: 0) {
-            VStack(spacing: 12) {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 165, maximum: 260), spacing: 10)], spacing: 10) {
-                    SummaryMetricTile(
-                        title: String(localized: "nodes.kpi.total", defaultValue: "Total Nodes"),
-                        value: "\(store.nodes.count)",
-                        systemImage: "server.rack",
-                        tint: .blue,
-                        subtitle: String(localized: "nodes.kpi.exit_count", defaultValue: "\(store.exitNodeCount) exit nodes"),
-                        isSelected: filter == .all
-                    ) { filter = .all }
-
-                    SummaryMetricTile(
-                        title: String(localized: "nodes.kpi.online", defaultValue: "Online Nodes"),
-                        value: "\(store.onlineNodeCount)",
-                        systemImage: "circle.inset.filled",
-                        tint: .green,
-                        subtitle: String(localized: "nodes.kpi.offline_count", defaultValue: "\(store.offlineNodeCount) offline"),
-                        isSelected: filter == .online
-                    ) { filter = .online }
-
-                    SummaryMetricTile(
-                        title: String(localized: "nodes.filter.pending", defaultValue: "Pending Routes"),
-                        value: "\(store.pendingRouteCount)",
-                        systemImage: "point.3.connected.trianglepath.dotted",
-                        tint: .orange,
-                        subtitle: store.pendingRouteCount > 0
-                            ? String(localized: "nodes.kpi.pending_tap_filter", defaultValue: "Tap to filter")
-                            : String(localized: "nodes.kpi.all_approved", defaultValue: "All approved"),
-                        isSelected: filter == .pending
-                    ) { filter = .pending }
-
-                    SummaryMetricTile(
-                        title: String(localized: "common.expired", defaultValue: "Expired"),
-                        value: "\(store.expiredNodeCount)",
-                        systemImage: "clock.badge.exclamationmark",
-                        tint: .red,
-                        subtitle: store.expiredNodeCount > 0
-                            ? String(localized: "nodes.kpi.reauth_needed", defaultValue: "Re-auth required")
-                            : String(localized: "nodes.kpi.all_valid", defaultValue: "All valid"),
-                        isSelected: filter == .expired
-                    ) { filter = .expired }
-                }
-
-                HStack {
-                    Picker("common.filter", selection: $filter) {
-                        ForEach(NodeFilter.allCases) { item in
-                            Text("\(item.title) (\(count(for: item)))").tag(item)
+            // Compact single-row filter & live summary bar (frees +130pt vs legacy 4-KPI-card grid)
+            VStack(spacing: 0) {
+                HStack(spacing: 8) {
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 6) {
+                            ForEach(NodeFilter.allCases) { item in
+                                let itemCount = count(for: item)
+                                if item == .all || item == .online || item == .offline || itemCount > 0 || filter == item {
+                                    AppleFilterChip(
+                                        title: item.shortChipTitle,
+                                        count: itemCount,
+                                        dotColor: item.dotColor,
+                                        isSelected: filter == item
+                                    ) {
+                                        toggleFilter(item)
+                                    }
+                                }
+                            }
                         }
                     }
-                    .pickerStyle(.segmented)
-                    .frame(maxWidth: 480)
-                    Spacer()
+
+                    Spacer(minLength: 8)
+
+                    HStack(spacing: 10) {
+                        if store.exitNodeCount > 0 {
+                            Label(
+                                String(localized: "nodes.kpi.exit_count", defaultValue: "\(store.exitNodeCount) exit nodes"),
+                                systemImage: "globe"
+                            )
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                        }
+
+                        Text(String(localized: "menubar.online_ratio", defaultValue: "\(store.onlineNodeCount)/\(store.nodes.count) online"))
+                            .font(.caption.monospacedDigit().weight(.medium))
+                            .foregroundStyle(.secondary)
+                            .contentTransition(.numericText())
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 10)
+
+                if store.isLoading || store.isProbingLatency {
+                    InlineActivityBar()
+                        .padding(.horizontal, 16)
+                        .padding(.bottom, 6)
                 }
             }
-            .padding(.horizontal, 16)
-            .padding(.vertical, 12)
+            .background(.bar)
 
             Divider()
 
@@ -645,12 +605,20 @@ struct NodesView: View {
                 Table(filteredNodes, selection: $selectedNodeID) {
                     TableColumn("nodes.col.node") { node in
                         HStack(spacing: 10) {
-                            NodeStatusDot(status: node.status(), animated: node.online)
-                            NodeIconAvatar(
-                                node: node,
-                                assignment: store.nodeIconAssignment(for: node),
-                                size: 30
-                            )
+                            ZStack(alignment: .bottomTrailing) {
+                                NodeIconAvatar(
+                                    node: node,
+                                    assignment: store.nodeIconAssignment(for: node),
+                                    size: 30
+                                )
+                                NodeStatusDot(
+                                    status: node.status(),
+                                    size: 8,
+                                    ringColor: AppleSurface.cardBackground
+                                )
+                                .offset(x: 2, y: 2)
+                            }
+
                             VStack(alignment: .leading, spacing: 2) {
                                 HStack(spacing: 6) {
                                     Text(node.displayName)
@@ -664,14 +632,11 @@ struct NodesView: View {
                                     if node.enrichment?.updateAvailable == true {
                                         BadgePill(text: String(localized: "nodes.badge.update_available", defaultValue: "Update"), tone: .accent, icon: "arrow.down.circle.fill")
                                     }
-                                    ForEach(node.tags.prefix(2), id: \.self) { tag in
-                                        BadgePill(text: tag, tone: .neutral, monospaced: true)
-                                    }
                                 }
-                                HStack(spacing: 6) {
+                                HStack(spacing: 5) {
                                     Text("#\(node.id)")
-                                    if !node.name.isEmpty && node.name != node.displayName {
-                                        Text("· \(node.name)")
+                                    if let os = node.enrichment?.osDisplayName, !os.isEmpty {
+                                        Text("· \(os)")
                                     }
                                     if let ver = node.enrichment?.shortClientVersion {
                                         Text("· v\(ver)")
@@ -700,7 +665,8 @@ struct NodesView: View {
                         LatencyBadge(
                             online: node.online,
                             result: node.ipv4.flatMap { store.latencies[$0] },
-                            isProbing: store.isProbingLatency
+                            isProbing: store.isProbingLatency,
+                            compactPlain: true
                         )
                     }
                     .width(min: 72, ideal: 84)
@@ -796,24 +762,6 @@ struct NodesView: View {
                 }
 
                 Button {
-                    store.activeSection = .assistant
-                } label: {
-                    Label("nodes.toolbar.ai_analysis", systemImage: "sparkles")
-                }
-
-                Button {
-                    store.presentIconPackManagerSheet = true
-                } label: {
-                    Label("nodes.toolbar.icon_packs", systemImage: "photo.stack")
-                }
-
-                Button {
-                    store.presentAuthRegistrationSheet = true
-                } label: {
-                    Label("nodes.toolbar.register_approve", systemImage: "person.badge.key")
-                }
-
-                Button {
                     Task { await store.probeLatencies() }
                 } label: {
                     Label("menubar.probe_latency", systemImage: "waveform.path.ecg")
@@ -823,14 +771,35 @@ struct NodesView: View {
                 Button {
                     Task { await store.refreshAll(silent: false) }
                 } label: {
-                    if store.isLoading {
-                        ProgressView().controlSize(.small)
-                    } else {
-                        Label("common.refresh", systemImage: "arrow.clockwise")
-                    }
+                    Label("common.refresh", systemImage: "arrow.clockwise")
+                        .symbolEffect(.rotate, value: store.isLoading)
                 }
                 .disabled(store.isLoading)
+            }
 
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button {
+                    store.presentAuthRegistrationSheet = true
+                } label: {
+                    Label("nodes.toolbar.register_approve", systemImage: "person.badge.key")
+                }
+
+                Button {
+                    store.presentIconPackManagerSheet = true
+                } label: {
+                    Label("nodes.toolbar.icon_packs", systemImage: "photo.stack")
+                }
+
+                AssistantToolbarButton(assistant: assistantController.manager) {
+                    store.activeSection = .assistant
+                }
+            }
+
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+
+            ToolbarItem(placement: .primaryAction) {
                 Button {
                     showInspector.toggle()
                 } label: {
@@ -851,7 +820,7 @@ struct NodesView: View {
                     onDelete: { deletingNode = $0 }
                 )
                 .environment(store)
-                .inspectorColumnWidth(min: 300, ideal: 340, max: 420)
+                .inspectorColumnWidth(min: 310, ideal: 348, max: 420)
             } else {
                 ContentUnavailableView("nodes.inspector.empty_title", systemImage: "sidebar.right", description: Text("nodes.inspector.empty_desc"))
             }
@@ -942,7 +911,9 @@ struct NodesView: View {
     }
 
     private func toggleFilter(_ target: NodeFilter) {
-        withAnimation(.snappy) {
+        if target == .all {
+            filter = .all
+        } else {
             filter = (filter == target) ? .all : target
         }
     }

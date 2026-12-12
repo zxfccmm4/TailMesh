@@ -47,7 +47,7 @@ private struct TopologyDestination: Identifiable, Equatable {
     let routeEntries: [HSRouteEntry]
 }
 
-// MARK: - Embedded Interactive Route Topology Card
+// MARK: - Calm Static Inline Route Topology Preview Card (Zero Background CPU)
 
 struct RouteTopologyCard: View {
     private enum ZoomSource: Hashable {
@@ -73,11 +73,9 @@ struct RouteTopologyCard: View {
             // Header Strip
             HStack(spacing: 8) {
                 HStack(spacing: 6) {
-                    LivePulseDot(
-                        color: store.overview?.healthy == false ? .red : .green,
-                        isActive: store.overview?.healthy != false,
-                        size: 7
-                    )
+                    Circle()
+                        .fill(store.overview?.healthy == false ? Color.red : Color.green)
+                        .frame(width: 7, height: 7)
                     Text("routes.topology.card_title")
                         .font(.subheadline.weight(.semibold))
                         .lineLimit(1)
@@ -111,23 +109,20 @@ struct RouteTopologyCard: View {
             .padding(.top, 12)
             .padding(.bottom, 8)
 
-            // Interactive Animated Graph Canvas
+            // Crisp Static Interactive Vector Canvas (No 30fps TimelineView in scrolling lists)
             TailnetTopologyCanvas(
                 scope: effectiveScope,
                 compact: true,
                 interactiveTransform: false,
+                animateFlows: false,
                 selection: $selection
             )
-            .frame(height: 296)
+            .frame(height: 256)
             .background(
-                AppleSurface.groupedBackground.opacity(0.45),
+                AppleSurface.groupedBackground.opacity(0.55),
                 in: RoundedRectangle(cornerRadius: 16, style: .continuous)
             )
             .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 16, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.05), lineWidth: 0.5)
-            )
             .padding(.horizontal, 10)
 
             // Selected Element Quick Bar or Legend
@@ -148,12 +143,8 @@ struct RouteTopologyCard: View {
                     .padding(.vertical, 10)
             }
         }
-        .background(AppleSurface.cardBackground, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: 20, style: .continuous)
-                .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5)
-        )
-        .zoomTransitionSource(id: ZoomSource.topologyCard, in: zoomNamespace, cornerRadius: 20)
+        .background(AppleSurface.cardBackground, in: RoundedRectangle(cornerRadius: AppleRadius.card, style: .continuous))
+        .zoomTransitionSource(id: ZoomSource.topologyCard, in: zoomNamespace, cornerRadius: AppleRadius.card)
         .animation(AppleMotion.smooth, value: selection)
         .animation(AppleMotion.snappy, value: scope)
         .onAppear {
@@ -207,11 +198,12 @@ struct RouteTopologyCard: View {
     }
 }
 
-// MARK: - Full-Screen Interactive Topology Sheet (Zoom + Pan + Route Controls)
+// MARK: - Full-Screen Interactive Topology Sheet (iOS 26 GlassEffectContainer HUD)
 
 struct FullScreenTopologySheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
+    @Namespace private var glassNamespace
 
     @State private var scope: TopologyScope
     @State private var selection: TopologySelection?
@@ -229,76 +221,91 @@ struct FullScreenTopologySheet: View {
                     scope: scope,
                     compact: false,
                     interactiveTransform: true,
+                    animateFlows: true,
                     externalScale: $zoomScale,
                     externalOffset: $panOffset,
                     selection: $selection
                 )
                 .background(AppleSurface.groupedBackground.ignoresSafeArea())
 
-                VStack(spacing: 10) {
-                    if let selection {
-                        TopologySelectionBar(
-                            selection: selection,
-                            onClose: {
-                                withAnimation(AppleMotion.snappy) { self.selection = nil }
-                            }
-                        )
-                        .padding(12)
-                        .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                        .shadow(color: .black.opacity(0.10), radius: 14, y: 6)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                    }
-
-                    HStack(spacing: 10) {
-                        Picker("routes.topology.mode_picker", selection: $scope) {
-                            ForEach(TopologyScope.allCases) { item in
-                                Text(item.shortTitle).tag(item)
-                            }
+                // Single OS 26 GlassEffectContainer floating HUD (Apple Maps style)
+                GlassEffectContainer(spacing: 12) {
+                    VStack(spacing: 10) {
+                        if let selection {
+                            TopologySelectionBar(
+                                selection: selection,
+                                usesClearSurface: true,
+                                onClose: {
+                                    withAnimation(AppleMotion.snappy) { self.selection = nil }
+                                }
+                            )
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 11)
+                            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
+                            .glassEffectID("topology-inspector", in: glassNamespace)
+                            .transition(.move(edge: .bottom).combined(with: .opacity))
                         }
-                        .pickerStyle(.segmented)
-                        .frame(maxWidth: 210)
 
-                        Spacer()
-
-                        HStack(spacing: 4) {
-                            Button {
-                                withAnimation(AppleMotion.snappy) {
-                                    zoomScale = max(0.65, zoomScale - 0.2)
+                        HStack(spacing: 10) {
+                            Picker("routes.topology.mode_picker", selection: $scope) {
+                                ForEach(TopologyScope.allCases) { item in
+                                    Text(item.shortTitle).tag(item)
                                 }
-                            } label: {
-                                Image(systemName: "minus")
-                                    .frame(width: 28, height: 28)
                             }
+                            .pickerStyle(.segmented)
+                            .frame(maxWidth: 210)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 6)
+                            .glassEffect(.regular, in: .capsule)
+                            .glassEffectID("topology-scope", in: glassNamespace)
 
-                            Button {
-                                withAnimation(AppleMotion.smooth) {
-                                    zoomScale = 1.0
-                                    panOffset = .zero
-                                }
-                            } label: {
-                                Text("\(Int(round(zoomScale * 100)))%")
-                                    .font(.caption.monospacedDigit().weight(.medium))
-                                    .frame(minWidth: 42, minHeight: 28)
-                            }
+                            Spacer()
 
-                            Button {
-                                withAnimation(AppleMotion.snappy) {
-                                    zoomScale = min(2.4, zoomScale + 0.2)
+                            HStack(spacing: 2) {
+                                Button {
+                                    AppleHaptics.selection()
+                                    withAnimation(AppleMotion.snappy) {
+                                        zoomScale = max(0.65, zoomScale - 0.2)
+                                    }
+                                } label: {
+                                    Image(systemName: "minus")
+                                        .font(.caption.weight(.semibold))
+                                        .frame(width: 30, height: 30)
                                 }
-                            } label: {
-                                Image(systemName: "plus")
-                                    .frame(width: 28, height: 28)
+
+                                Button {
+                                    AppleHaptics.light()
+                                    withAnimation(AppleMotion.smooth) {
+                                        zoomScale = 1.0
+                                        panOffset = .zero
+                                    }
+                                } label: {
+                                    Text("\(Int(round(zoomScale * 100)))%")
+                                        .font(.caption.monospacedDigit().weight(.semibold))
+                                        .frame(minWidth: 42, minHeight: 30)
+                                }
+
+                                Button {
+                                    AppleHaptics.selection()
+                                    withAnimation(AppleMotion.snappy) {
+                                        zoomScale = min(2.4, zoomScale + 0.2)
+                                    }
+                                } label: {
+                                    Image(systemName: "plus")
+                                        .font(.caption.weight(.semibold))
+                                        .frame(width: 30, height: 30)
+                                }
                             }
+                            .buttonStyle(.plain)
+                            .padding(.horizontal, 6)
+                            .padding(.vertical, 4)
+                            .glassEffect(.regular.interactive(), in: .capsule)
+                            .glassEffectID("topology-zoom", in: glassNamespace)
                         }
-                        .buttonStyle(.plain)
-                        .padding(.horizontal, 6)
-                        .glassEffect(.regular, in: Capsule())
                     }
-                    .padding(.horizontal, 14)
-                    .padding(.vertical, 10)
-                    .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .padding(.horizontal, 16)
+                    .padding(.bottom, 14)
                 }
-                .padding(14)
             }
             .animation(AppleMotion.smooth, value: selection)
             .animation(AppleMotion.snappy, value: scope)
@@ -315,6 +322,7 @@ struct FullScreenTopologySheet: View {
                         Task { await store.probeLatencies() }
                     } label: {
                         Label("common.probing", systemImage: "waveform.path.ecg")
+                            .symbolEffect(.variableColor.iterative, isActive: store.isProbingLatency)
                     }
                     .disabled(store.isProbingLatency || store.nodes.isEmpty)
                 }
@@ -326,15 +334,17 @@ struct FullScreenTopologySheet: View {
     }
 }
 
-// MARK: - Core Port-Anchored Animated Topology Canvas
+// MARK: - Core Port-Anchored Topology Canvas
 
 private struct TailnetTopologyCanvas: View {
     @Environment(AppStore.self) private var store
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.scenePhase) private var scenePhase
 
     let scope: TopologyScope
     let compact: Bool
     let interactiveTransform: Bool
+    let animateFlows: Bool
     var externalScale: Binding<CGFloat>? = nil
     var externalOffset: Binding<CGSize>? = nil
     @Binding var selection: TopologySelection?
@@ -344,12 +354,15 @@ private struct TailnetTopologyCanvas: View {
     @State private var localOffset: CGSize = .zero
     @State private var gestureDrag: CGSize = .zero
 
-    // Consistent geometric dimensions so every port anchor is exact to 0.5pt
     private var hubDiameter: CGFloat { compact ? 42 : 52 }
     private var peerIconSize: CGFloat { compact ? 32 : 40 }
     private var gatewayIconSize: CGFloat { compact ? 36 : 44 }
     private var destinationWidth: CGFloat { compact ? 124 : 152 }
     private var overflowWidth: CGFloat { 48 }
+
+    private var shouldAnimate: Bool {
+        animateFlows && !reduceMotion && scenePhase == .active
+    }
 
     private var activeScale: CGFloat {
         (externalScale?.wrappedValue ?? localScale) * gestureScale
@@ -492,97 +505,23 @@ private struct TailnetTopologyCanvas: View {
                     }
                 }
 
-                // 3. Port-to-Port Animated Cubic Bézier Wires & Signal Packets
-                TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion)) { context in
-                    let time = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
-
-                    Canvas { ctx, _ in
-                        // Concentric ambient rings in radial modes
-                        if !layout.isLayered {
-                            let rx = layout.radialRadiusX
-                            let ry = layout.radialRadiusY
-                            for factor in [0.52, 1.0] as [CGFloat] {
-                                let rect = CGRect(
-                                    x: layout.hubPoint.x - rx * factor,
-                                    y: layout.hubPoint.y - ry * factor,
-                                    width: rx * factor * 2,
-                                    height: ry * factor * 2
-                                )
-                                ctx.stroke(
-                                    Path(ellipseIn: rect),
-                                    with: .color(Color.primary.opacity(0.055)),
-                                    style: StrokeStyle(lineWidth: 1, dash: factor == 1.0 ? [3, 5] : [])
-                                )
-                            }
-                        }
-
-                        // Soft expanding Hub heartbeat wave
-                        if !reduceMotion && store.overview?.healthy != false {
-                            let phase = (time * 0.34).truncatingRemainder(dividingBy: 1.0)
-                            let r = hubDiameter * 0.5 + CGFloat(phase) * (compact ? 30 : 50)
-                            let rect = CGRect(x: layout.hubPoint.x - r, y: layout.hubPoint.y - r, width: r * 2, height: r * 2)
-                            ctx.stroke(
-                                Path(ellipseIn: rect),
-                                with: .color(Color.accentColor.opacity((1 - phase) * 0.18)),
-                                style: StrokeStyle(lineWidth: 1.25)
-                            )
-                        }
-
-                        // Draw each exact port-to-port wire
-                        for (idx, edge) in layout.edges.enumerated() {
-                            let highlighted = isEdgeHighlighted(edge)
-                            let alphaScale: Double = highlighted ? 1.0 : 0.18
-                            let wire = cubicPath(for: edge)
-
-                            // Wire stroke
-                            if edge.dashed {
-                                ctx.stroke(
-                                    wire,
-                                    with: .color(edge.color.opacity(0.55 * alphaScale)),
-                                    style: StrokeStyle(lineWidth: highlighted ? 1.9 : 1.3, lineCap: .round, dash: [4.5, 4])
-                                )
-                            } else {
-                                ctx.stroke(
-                                    wire,
-                                    with: .color(edge.color.opacity(0.32 * alphaScale)),
-                                    style: StrokeStyle(lineWidth: highlighted ? 2.0 : 1.3, lineCap: .round)
-                                )
-                            }
-
-                            // Crisp tiny port anchor sockets at start & end
-                            let portR: CGFloat = highlighted ? 2.2 : 1.6
-                            for pt in [edge.from, edge.to] {
-                                let portRect = CGRect(x: pt.x - portR, y: pt.y - portR, width: portR * 2, height: portR * 2)
-                                ctx.fill(Path(ellipseIn: portRect), with: .color(edge.color.opacity(0.60 * alphaScale)))
-                            }
-
-                            // Flowing data packet along the exact cubic Bézier wire
-                            if !reduceMotion && edge.animated && highlighted {
-                                let speed = edge.fast ? 0.72 : 0.46
-                                let packetCount = edge.fast ? 2 : 1
-                                for p in 0..<packetCount {
-                                    let t = (time * speed + Double(idx) * 0.23 + Double(p) / Double(packetCount))
-                                        .truncatingRemainder(dividingBy: 1.0)
-                                    let pt = pointOnCubic(for: edge, t: CGFloat(t))
-                                    let fade = sin(t * .pi)
-
-                                    let halo = CGRect(x: pt.x - 5.0, y: pt.y - 5.0, width: 10.0, height: 10.0)
-                                    ctx.fill(Path(ellipseIn: halo), with: .color(edge.color.opacity(fade * 0.24)))
-
-                                    let core = CGRect(x: pt.x - 2.3, y: pt.y - 2.3, width: 4.6, height: 4.6)
-                                    ctx.fill(Path(ellipseIn: core), with: .color(edge.color.opacity(0.45 + fade * 0.55)))
-                                }
-                            }
-                        }
+                // 3. Port-to-Port Cubic Bézier Wires (Static in compact cards; smooth GPU flow only in full screen)
+                if shouldAnimate {
+                    TimelineView(.animation(paused: !shouldAnimate)) { context in
+                        let time = context.date.timeIntervalSinceReferenceDate
+                        wiresCanvas(layout: layout, time: time, drawPackets: true)
                     }
+                    .allowsHitTesting(false)
+                } else {
+                    wiresCanvas(layout: layout, time: 0, drawPackets: false)
+                        .allowsHitTesting(false)
                 }
-                .allowsHitTesting(false)
 
-                // 4. Hub Icon (in layered mode, place label above Hub so it never collides with adjacent gateway label)
+                // 4. Hub Icon
                 hubAnchoredView(labelAbove: layout.isLayered)
                     .position(layout.hubPoint)
 
-                // 5. Peer & Gateway Icons (strictly centered at item.point; label anchored below via overlay)
+                // 5. Peer & Gateway Icons
                 ForEach(layout.nodePositions, id: \.node.id) { item in
                     nodeAnchoredView(item.node, isGateway: item.isGateway)
                         .position(item.point)
@@ -595,11 +534,10 @@ private struct TailnetTopologyCanvas: View {
                         .foregroundStyle(.secondary)
                         .frame(width: overflowWidth, height: 22)
                         .background(AppleSurface.cardBackground, in: Capsule())
-                        .overlay(Capsule().strokeBorder(Color.primary.opacity(0.09), lineWidth: 0.75))
                         .position(overflowPt)
                 }
 
-                // 7. Uniform Destination Cards (Internet / Subnets)
+                // 7. Uniform Destination Cards
                 ForEach(layout.destinationPositions, id: \.destination.id) { item in
                     destinationCardView(item.destination)
                         .position(item.point)
@@ -608,6 +546,69 @@ private struct TailnetTopologyCanvas: View {
             .scaleEffect(activeScale)
             .offset(activeOffset)
             .gesture(interactiveTransform ? combinedGestures : nil)
+        }
+    }
+
+    private func wiresCanvas(layout: ComputedLayout, time: Double, drawPackets: Bool) -> some View {
+        Canvas { ctx, _ in
+            // Concentric ambient rings in radial modes
+            if !layout.isLayered {
+                let rx = layout.radialRadiusX
+                let ry = layout.radialRadiusY
+                for factor in [0.52, 1.0] as [CGFloat] {
+                    let rect = CGRect(
+                        x: layout.hubPoint.x - rx * factor,
+                        y: layout.hubPoint.y - ry * factor,
+                        width: rx * factor * 2,
+                        height: ry * factor * 2
+                    )
+                    ctx.stroke(
+                        Path(ellipseIn: rect),
+                        with: .color(Color.primary.opacity(0.055)),
+                        style: StrokeStyle(lineWidth: 1, dash: factor == 1.0 ? [3, 5] : [])
+                    )
+                }
+            }
+
+            // Draw each exact port-to-port wire
+            for (idx, edge) in layout.edges.enumerated() {
+                let highlighted = isEdgeHighlighted(edge)
+                let alphaScale: Double = highlighted ? 1.0 : 0.18
+                let wire = cubicPath(for: edge)
+
+                if edge.dashed {
+                    ctx.stroke(
+                        wire,
+                        with: .color(edge.color.opacity(0.55 * alphaScale)),
+                        style: StrokeStyle(lineWidth: highlighted ? 1.9 : 1.3, lineCap: .round, dash: [4.5, 4])
+                    )
+                } else {
+                    ctx.stroke(
+                        wire,
+                        with: .color(edge.color.opacity(0.36 * alphaScale)),
+                        style: StrokeStyle(lineWidth: highlighted ? 2.0 : 1.3, lineCap: .round)
+                    )
+                }
+
+                let portR: CGFloat = highlighted ? 2.2 : 1.6
+                for pt in [edge.from, edge.to] {
+                    let portRect = CGRect(x: pt.x - portR, y: pt.y - portR, width: portR * 2, height: portR * 2)
+                    ctx.fill(Path(ellipseIn: portRect), with: .color(edge.color.opacity(0.60 * alphaScale)))
+                }
+
+                if drawPackets && edge.animated && highlighted {
+                    let speed = edge.fast ? 0.62 : 0.42
+                    let t = (time * speed + Double(idx) * 0.23).truncatingRemainder(dividingBy: 1.0)
+                    let pt = pointOnCubic(for: edge, t: CGFloat(t))
+                    let fade = sin(t * .pi)
+
+                    let halo = CGRect(x: pt.x - 4.5, y: pt.y - 4.5, width: 9.0, height: 9.0)
+                    ctx.fill(Path(ellipseIn: halo), with: .color(edge.color.opacity(fade * 0.22)))
+
+                    let core = CGRect(x: pt.x - 2.2, y: pt.y - 2.2, width: 4.4, height: 4.4)
+                    ctx.fill(Path(ellipseIn: core), with: .color(edge.color.opacity(0.45 + fade * 0.55)))
+                }
+            }
         }
     }
 
@@ -646,7 +647,7 @@ private struct TailnetTopologyCanvas: View {
         )
     }
 
-    // MARK: - Strictly Icon-Centered Node Views (Labels Never Shift Anchor Geometry)
+    // MARK: - Strictly Icon-Centered Node Views
 
     private func hubAnchoredView(labelAbove: Bool) -> some View {
         let isSelected = selection == .hub
@@ -661,15 +662,9 @@ private struct TailnetTopologyCanvas: View {
         } label: {
             ZStack {
                 Circle()
-                    .fill(
-                        LinearGradient(
-                            colors: [baseColor, baseColor.opacity(0.82)],
-                            startPoint: .topLeading,
-                            endPoint: .bottomTrailing
-                        )
-                    )
+                    .fill(baseColor.gradient)
                     .frame(width: hubDiameter, height: hubDiameter)
-                    .shadow(color: baseColor.opacity(0.26), radius: 10, y: 4)
+                    .shadow(color: baseColor.opacity(0.24), radius: 8, y: 3)
 
                 Image(systemName: "network")
                     .font(.system(size: compact ? 18 : 22, weight: .semibold))
@@ -726,19 +721,22 @@ private struct TailnetTopologyCanvas: View {
                     circular: !isGateway
                 )
                 .overlay {
-                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                        .strokeBorder(
-                            isSelected ? tint : (isGateway ? tint.opacity(0.45) : Color.primary.opacity(0.09)),
-                            lineWidth: isSelected ? 2 : (isGateway ? 1.2 : 0.75)
-                        )
+                    if isSelected || isGateway {
+                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                            .strokeBorder(
+                                isSelected ? tint : tint.opacity(0.42),
+                                lineWidth: isSelected ? 2 : 1.1
+                            )
+                    }
                 }
                 .shadow(color: .black.opacity(isSelected ? 0.14 : 0.05), radius: isSelected ? 8 : 4, y: 2)
 
-                Circle()
-                    .fill(node.online ? Color.green : (node.isExpired() ? Color.red : Color.secondary.opacity(0.5)))
-                    .frame(width: 8, height: 8)
-                    .overlay(Circle().strokeBorder(AppleSurface.cardBackground, lineWidth: 1.5))
-                    .offset(x: 2, y: 2)
+                NodeStatusDot(
+                    status: node.status(),
+                    size: 8,
+                    ringColor: AppleSurface.cardBackground
+                )
+                .offset(x: 2, y: 2)
             }
             .frame(width: iconSize, height: iconSize)
             .overlay(alignment: .top) {
@@ -797,8 +795,8 @@ private struct TailnetTopologyCanvas: View {
                                 ? String(localized: "routes.topology.legend.forwarded", defaultValue: "Forwarded")
                                 : String(localized: "common.disabled", defaultValue: "Disabled"))
                     )
-                        .font(.system(size: 9, weight: .medium))
-                        .foregroundStyle(tint)
+                    .font(.system(size: 9, weight: .medium))
+                    .foregroundStyle(tint)
                 }
 
                 Spacer(minLength: 0)
@@ -809,7 +807,7 @@ private struct TailnetTopologyCanvas: View {
             .background(AppleSurface.cardBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
             .overlay(
                 RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(isSelected ? tint : tint.opacity(0.32), lineWidth: isSelected ? 1.8 : 0.9)
+                    .strokeBorder(isSelected ? tint : tint.opacity(0.28), lineWidth: isSelected ? 1.8 : 0.8)
             )
             .shadow(color: .black.opacity(0.04), radius: 5, y: 2)
             .opacity(isDimmed ? 0.32 : 1.0)
@@ -900,7 +898,7 @@ private struct TailnetTopologyCanvas: View {
 
     private func computeLayout(in size: CGSize) -> ComputedLayout {
         let w = max(240, size.width)
-        let h = max(220, size.height)
+        let h = max(210, size.height)
 
         if scope == .routes && !gatewayNodes.isEmpty {
             return computeLayeredRouteLayout(w: w, h: h)
@@ -909,7 +907,6 @@ private struct TailnetTopologyCanvas: View {
         }
     }
 
-    /// Clean 4-Column Port-to-Port S-Curve Layout: [Online Peers] -> [Hub] -> [Gateway Router] -> [Destinations]
     private func computeLayeredRouteLayout(w: CGFloat, h: CGFloat) -> ComputedLayout {
         let peerX = max(36, w * 0.115)
         let destX = w - destinationWidth / 2 - 10
@@ -917,8 +914,8 @@ private struct TailnetTopologyCanvas: View {
         let hubX = peerX + peerIconSize / 2 + midSpan * 0.36
         let gwX = peerX + peerIconSize / 2 + midSpan * 0.74
 
-        let topMargin: CGFloat = 46
-        let bottomMargin: CGFloat = 34
+        let topMargin: CGFloat = 42
+        let bottomMargin: CGFloat = 32
         let midY = topMargin + (h - topMargin - bottomMargin) * 0.5
         let hubPoint = CGPoint(x: hubX, y: midY)
 
@@ -932,7 +929,6 @@ private struct TailnetTopologyCanvas: View {
         let gwR = gatewayIconSize / 2
         let destHalfW = destinationWidth / 2
 
-        // Column 1: Online Peers (icon center pinned strictly at slot Y; labels render cleanly below)
         let peers = visiblePeers
         let peerSlots = peers.count + (hiddenPeerOverflowCount > 0 ? 1 : 0)
         for (i, peer) in peers.enumerated() {
@@ -979,11 +975,10 @@ private struct TailnetTopologyCanvas: View {
             )
         }
 
-        // Column 3: Gateway Routers
         let gateways = gatewayNodes
         var gatewayMap: [String: CGPoint] = [:]
         for (i, gw) in gateways.enumerated() {
-            let y = verticalSlot(index: i, total: gateways.count, top: topMargin + 16, bottom: h - bottomMargin - 16)
+            let y = verticalSlot(index: i, total: gateways.count, top: topMargin + 14, bottom: h - bottomMargin - 14)
             let pt = CGPoint(x: gwX, y: y)
             gatewayMap[gw.id] = pt
             nodePositions.append(PositionedNode(node: gw, point: pt, isGateway: true))
@@ -1005,10 +1000,9 @@ private struct TailnetTopologyCanvas: View {
             )
         }
 
-        // Column 4: Routed Destinations (Internet & Subnets)
         let dests = Array(destinations.prefix(compact ? 4 : 10))
-        let destTop = dests.count <= 2 ? topMargin + 24 : topMargin + 4
-        let destBottom = dests.count <= 2 ? h - bottomMargin - 18 : h - bottomMargin - 4
+        let destTop = dests.count <= 2 ? topMargin + 20 : topMargin + 4
+        let destBottom = dests.count <= 2 ? h - bottomMargin - 16 : h - bottomMargin - 4
         for (i, dest) in dests.enumerated() {
             let y = verticalSlot(index: i, total: dests.count, top: destTop, bottom: destBottom)
             let pt = CGPoint(x: destX, y: y)
@@ -1054,11 +1048,10 @@ private struct TailnetTopologyCanvas: View {
         )
     }
 
-    /// Clean Perimeter-Anchored Radial Mesh Layout (Online / All Nodes)
     private func computeRadialMeshLayout(w: CGFloat, h: CGFloat) -> ComputedLayout {
         let center = CGPoint(x: w * 0.5, y: h * 0.47)
-        let rx = min(w * 0.36, compact ? 132 : 230)
-        let ry = min(h * 0.34, compact ? 92 : 185)
+        let rx = min(w * 0.36, compact ? 128 : 230)
+        let ry = min(h * 0.34, compact ? 84 : 185)
 
         let gatewayIDs = Set(gatewayNodes.map(\.id))
         let nodes = visiblePeers
@@ -1069,7 +1062,6 @@ private struct TailnetTopologyCanvas: View {
         let sectorOffset = Double.pi / Double(max(1, nodes.count))
 
         for (i, node) in nodes.enumerated() {
-            // Half-sector phase offset keeps +90° directly below the Hub label completely wire-free
             let angle = -Double.pi / 2 + sectorOffset + (2 * Double.pi * Double(i)) / Double(max(1, nodes.count))
             let pt = CGPoint(
                 x: center.x + CGFloat(cos(angle)) * rx,
@@ -1079,7 +1071,6 @@ private struct TailnetTopologyCanvas: View {
             let nodeR = (isGW ? gatewayIconSize : peerIconSize) / 2
             nodePositions.append(PositionedNode(node: node, point: pt, isGateway: isGW))
 
-            // Clip endpoints to exact circle perimeters
             let dx = pt.x - center.x
             let dy = pt.y - center.y
             let dist = max(1, hypot(dx, dy))
@@ -1189,6 +1180,7 @@ private struct TopologySelectionBar: View {
     @Environment(AppStore.self) private var store
 
     let selection: TopologySelection
+    var usesClearSurface: Bool = false
     let onClose: () -> Void
 
     var body: some View {
@@ -1213,9 +1205,12 @@ private struct TopologySelectionBar: View {
             }
             .buttonStyle(.plain)
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 9)
-        .background(AppleSurface.subtleFill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .padding(.horizontal, usesClearSurface ? 0 : 12)
+        .padding(.vertical, usesClearSurface ? 0 : 9)
+        .background(
+            usesClearSurface ? AnyShapeStyle(Color.clear) : AnyShapeStyle(AppleSurface.subtleFill),
+            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+        )
     }
 
     private var hubSummary: some View {
@@ -1231,8 +1226,8 @@ private struct TopologySelectionBar: View {
                         defaultValue: "\(store.onlineNodeCount)/\(store.nodes.count) online · \(store.routeEntries.count) routes"
                     )
                 )
-                    .font(.caption2)
-                    .foregroundStyle(.secondary)
+                .font(.caption2)
+                .foregroundStyle(.secondary)
             }
         }
     }
@@ -1315,15 +1310,15 @@ private struct TopologySelectionBar: View {
                             )
                             : first.prefix
                     )
-                        .font(.caption.weight(.semibold))
-                        .lineLimit(1)
+                    .font(.caption.weight(.semibold))
+                    .lineLimit(1)
                     Text(
                         allApproved
                             ? String(localized: "routes.topology.via_approved", defaultValue: "Via \(first.nodeName) · Approved")
                             : String(localized: "routes.topology.via_pending", defaultValue: "Via \(first.nodeName) · Pending")
                     )
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
                 }
                 Spacer(minLength: 4)
                 Button(

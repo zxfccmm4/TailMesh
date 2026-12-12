@@ -17,14 +17,27 @@ enum RouteFilter: String, CaseIterable, Identifiable {
         case .exitNodes: return String(localized: "common.exit_node", defaultValue: "Exit Node")
         }
     }
+
+    var dotColor: Color? {
+        switch self {
+        case .all: return nil
+        case .pending: return .orange
+        case .approved: return .green
+        case .exitNodes: return .blue
+        }
+    }
 }
 
 struct RoutesCenterView: View {
     @Environment(AppStore.self) private var store
+    @Environment(TailMeshAssistantController.self) private var assistantController
 
     @State private var filter: RouteFilter = .all
     @State private var searchText = ""
     @State private var showFullTopology = false
+    #if os(macOS)
+    @State private var showInlineTopology = true
+    #endif
 
     private var entries: [HSRouteEntry] {
         let q = searchText.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -57,7 +70,8 @@ struct RoutesCenterView: View {
                 .environment(store)
         }
         .toolbar {
-            ToolbarItemGroup(placement: .primaryAction) {
+            #if os(iOS)
+            ToolbarItemGroup(placement: .topBarTrailing) {
                 if store.pendingRouteCount > 0 {
                     Button {
                         AppleHaptics.success()
@@ -78,6 +92,14 @@ struct RoutesCenterView: View {
                     Label("routes.toolbar.fullscreen_topology", systemImage: "point.3.connected.trianglepath.dotted")
                 }
 
+                AssistantToolbarButton(assistant: assistantController.manager) {
+                    store.presentAssistantSheet = true
+                }
+            }
+
+            ToolbarSpacer(.fixed, placement: .topBarTrailing)
+
+            ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     Task { await store.refreshAll(silent: false) }
                 } label: {
@@ -86,74 +108,90 @@ struct RoutesCenterView: View {
                 }
                 .disabled(store.isLoading)
             }
+            #else
+            ToolbarItemGroup(placement: .primaryAction) {
+                if store.pendingRouteCount > 0 {
+                    Button {
+                        Task { await store.approveAllPendingRoutes() }
+                    } label: {
+                        Label(
+                            String(localized: "routes.toolbar.approve_all", defaultValue: "Approve All (\(store.pendingRouteCount))"),
+                            systemImage: "checkmark.circle.fill"
+                        )
+                    }
+                    .disabled(store.isMutating)
+                }
+
+                Button {
+                    withAnimation(AppleMotion.smooth) {
+                        showInlineTopology.toggle()
+                    }
+                } label: {
+                    Label("routes.topology.card_title", systemImage: showInlineTopology ? "rectangle.topthird.inset.filled" : "rectangle")
+                }
+
+                Button {
+                    showFullTopology = true
+                } label: {
+                    Label("routes.toolbar.fullscreen_topology", systemImage: "arrow.up.left.and.arrow.down.right")
+                }
+            }
+
+            ToolbarSpacer(.fixed, placement: .primaryAction)
+
+            ToolbarItemGroup(placement: .primaryAction) {
+                Button {
+                    Task { await store.refreshAll(silent: false) }
+                } label: {
+                    Label("common.refresh", systemImage: "arrow.clockwise")
+                        .symbolEffect(.rotate, value: store.isLoading)
+                }
+                .disabled(store.isLoading)
+
+                AssistantToolbarButton(assistant: assistantController.manager) {
+                    store.activeSection = .assistant
+                }
+            }
+            #endif
         }
     }
 
-    // MARK: - iOS Native InsetGrouped Layout + Live Interactive Route Graph
+    // MARK: - iOS 26 Native InsetGrouped Layout (Calm Static Preview + Single Filter Rail)
 
     #if os(iOS)
     private var iOSContent: some View {
-        let total = store.routeEntries.count
         let approved = store.routeEntries.filter(\.isApproved).count
-        let pending = store.routeEntries.filter(\.isPending).count
-        let exits = store.routeEntries.filter(\.isExitRoute).count
 
         return List {
-            // 1. Live Interactive Route Topology Map
+            // 1. Calm Static Vector Topology Preview (Zero background TimelineView)
             Section {
                 RouteTopologyCard()
                     .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 4, trailing: 0))
                     .listRowBackground(Color.clear)
             }
 
-            // 2. Summary Metric Tiles
+            // 2. Single Filter Chip Rail (Replaces redundant KPI tiles + Segmented picker)
             Section {
-                LazyVGrid(
-                    columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
-                    spacing: 12
-                ) {
-                    SummaryMetricTile(
-                        title: String(localized: "routes.kpi.total", defaultValue: "Total Routes"),
-                        value: "\(total)",
-                        systemImage: "point.3.connected.trianglepath.dotted",
-                        tint: .blue,
-                        subtitle: String(localized: "routes.kpi.exit_routes_count", defaultValue: "\(exits) exit routes"),
-                        isSelected: filter == .all
-                    ) {
-                        withAnimation(AppleMotion.snappy) { filter = .all }
-                    }
-                    SummaryMetricTile(
-                        title: String(localized: "routes.status.pending", defaultValue: "Pending"),
-                        value: "\(pending)",
-                        systemImage: "exclamationmark.circle",
-                        tint: .orange,
-                        subtitle: pending > 0
-                            ? String(localized: "routes.kpi.waiting_admin", defaultValue: "Awaiting admin approval")
-                            : String(localized: "nodes.kpi.all_approved", defaultValue: "All approved"),
-                        isSelected: filter == .pending
-                    ) {
-                        withAnimation(AppleMotion.snappy) {
-                            filter = (filter == .pending) ? .all : .pending
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(RouteFilter.allCases) { item in
+                            AppleFilterChip(
+                                title: item.title,
+                                count: count(for: item),
+                                dotColor: item.dotColor,
+                                isSelected: filter == item
+                            ) {
+                                filter = (filter == item && item != .all) ? .all : item
+                            }
                         }
                     }
+                    .padding(.horizontal, 1)
                 }
-                .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-                .listRowBackground(Color.clear)
-            }
-
-            // 3. Filter Segmented Picker
-            Section {
-                Picker("routes.filter.label", selection: $filter) {
-                    ForEach(RouteFilter.allCases) { item in
-                        Text(item.title).tag(item)
-                    }
-                }
-                .pickerStyle(.segmented)
                 .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0))
                 .listRowBackground(Color.clear)
             }
 
-            // 4. Route Entries
+            // 3. Clean Route Entries
             Section {
                 if entries.isEmpty {
                     ContentUnavailableView(
@@ -175,9 +213,8 @@ struct RoutesCenterView: View {
         }
         .listStyle(.insetGrouped)
         .listSectionSpacing(.compact)
+        .scrollEdgeEffectStyle(.soft, for: .all)
         .navigationBarTitleDisplayMode(.large)
-        .trackFloatingAICompactOnScroll(store: store)
-        .animation(AppleMotion.snappy, value: filter)
         .refreshable {
             await store.refreshAll(silent: true)
         }
@@ -191,31 +228,28 @@ struct RoutesCenterView: View {
                 size: 32
             )
 
-            VStack(alignment: .leading, spacing: 4) {
+            VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 6) {
                     Text(entry.prefix)
                         .font(.body.monospaced().weight(.semibold))
-                    BadgePill(
-                        text: entry.isExitRoute
-                            ? String(localized: "common.exit", defaultValue: "Exit")
-                            : String(localized: "common.subnet", defaultValue: "Subnet"),
-                        tone: entry.isExitRoute ? .accent : .neutral
-                    )
+                        .lineLimit(1)
                     if entry.isPending {
                         BadgePill(text: String(localized: "routes.badge.pending_short", defaultValue: "Pending"), tone: .warning)
+                    } else if entry.isExitRoute {
+                        BadgePill(text: String(localized: "common.exit", defaultValue: "Exit"), tone: .accent)
                     }
                 }
 
                 HStack(spacing: 6) {
-                    NodeStatusDot(status: entry.nodeOnline ? .online : .offline, animated: entry.nodeOnline && entry.isApproved)
+                    NodeStatusDot(status: entry.nodeOnline ? .online : .offline, size: 7)
                     Text("\(entry.nodeName) · \(entry.userLabel)")
-                        .font(.caption)
+                        .font(.footnote)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
             }
 
-            Spacer()
+            Spacer(minLength: 8)
 
             Toggle("", isOn: Binding(
                 get: { entry.isApproved },
@@ -240,80 +274,44 @@ struct RoutesCenterView: View {
     }
     #endif
 
-    // MARK: - macOS Topology + Table Layout
+    // MARK: - macOS 26 Tahoe Collapsible Topology + Compact Filter Bar + Table
 
     #if os(macOS)
     private var macOSContent: some View {
-        let total = store.routeEntries.count
         let approved = store.routeEntries.filter(\.isApproved).count
-        let pending = store.routeEntries.filter(\.isPending).count
-        let exits = store.routeEntries.filter(\.isExitRoute).count
 
         return VStack(spacing: 0) {
-            ScrollView {
-                VStack(spacing: 14) {
-                    RouteTopologyCard()
+            if showInlineTopology {
+                RouteTopologyCard()
+                    .padding(.horizontal, 16)
+                    .padding(.top, 12)
+                    .padding(.bottom, 10)
+                    .transition(.opacity.combined(with: .move(edge: .top)))
 
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 150, maximum: 260), spacing: 10)], spacing: 10) {
-                        SummaryMetricTile(
-                            title: String(localized: "routes.kpi.total", defaultValue: "Total Routes"),
-                            value: "\(total)",
-                            systemImage: "point.3.connected.trianglepath.dotted",
-                            tint: .blue,
-                            subtitle: String(localized: "routes.kpi.total_mac_subtitle", defaultValue: "All advertised & approved routes"),
-                            isSelected: filter == .all
-                        ) {
-                            withAnimation(AppleMotion.snappy) { filter = .all }
-                        }
-                        SummaryMetricTile(
-                            title: String(localized: "routes.status.pending", defaultValue: "Pending"),
-                            value: "\(pending)",
-                            systemImage: "exclamationmark.circle",
-                            tint: .orange,
-                            subtitle: pending > 0
-                                ? String(localized: "routes.kpi.waiting_admin", defaultValue: "Awaiting admin approval")
-                                : String(localized: "nodes.kpi.all_approved", defaultValue: "All approved"),
-                            isSelected: filter == .pending
-                        ) {
-                            withAnimation(AppleMotion.snappy) { filter = .pending }
-                        }
-                        SummaryMetricTile(
-                            title: String(localized: "routes.status.approved", defaultValue: "Approved"),
-                            value: "\(approved)",
-                            systemImage: "checkmark.seal",
-                            tint: .green,
-                            subtitle: String(localized: "routes.kpi.approved_subtitle", defaultValue: "Currently active routes"),
-                            isSelected: filter == .approved
-                        ) {
-                            withAnimation(AppleMotion.snappy) { filter = .approved }
-                        }
-                        SummaryMetricTile(
-                            title: String(localized: "routes.kpi.exit_routes", defaultValue: "Exit Node Routes"),
-                            value: "\(exits)",
-                            systemImage: "globe",
-                            tint: .teal,
-                            subtitle: String(localized: "routes.kpi.exit_routes_subtitle", defaultValue: "0.0.0.0/0 and ::/0"),
-                            isSelected: filter == .exitNodes
-                        ) {
-                            withAnimation(AppleMotion.snappy) { filter = .exitNodes }
-                        }
-                    }
+                Divider()
+            }
 
-                    HStack {
-                        Picker("common.filter", selection: $filter) {
-                            ForEach(RouteFilter.allCases) { item in
-                                Text("\(item.title) (\(count(for: item)))").tag(item)
-                            }
-                        }
-                        .pickerStyle(.segmented)
-                        .frame(maxWidth: 420)
-                        Spacer()
+            HStack(spacing: 8) {
+                ForEach(RouteFilter.allCases) { item in
+                    AppleFilterChip(
+                        title: item.title,
+                        count: count(for: item),
+                        dotColor: item.dotColor,
+                        isSelected: filter == item
+                    ) {
+                        filter = (filter == item && item != .all) ? .all : item
                     }
                 }
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
+
+                Spacer()
+
+                Text(String(localized: "routes.ios_section_header", defaultValue: "\(filter.title) (\(entries.count) · \(approved) active)"))
+                    .font(.caption.monospacedDigit())
+                    .foregroundStyle(.secondary)
             }
-            .frame(maxHeight: 450)
+            .padding(.horizontal, 16)
+            .padding(.vertical, 10)
+            .background(.bar)
 
             Divider()
 
@@ -336,19 +334,19 @@ struct RoutesCenterView: View {
                         HStack(spacing: 8) {
                             Text(entry.prefix)
                                 .font(.body.monospaced().weight(.semibold))
-                            BadgePill(
-                                text: entry.isExitRoute
-                                    ? String(localized: "common.exit_node", defaultValue: "Exit Node")
-                                    : String(localized: "routes.badge.subnet_route", defaultValue: "Subnet Route"),
-                                tone: entry.isExitRoute ? .accent : .neutral
-                            )
+                            if entry.isExitRoute {
+                                BadgePill(
+                                    text: String(localized: "common.exit", defaultValue: "Exit"),
+                                    tone: .accent
+                                )
+                            }
                         }
                     }
                     .width(min: 180, ideal: 230)
 
                     TableColumn("routes.col.node") { entry in
                         HStack(spacing: 8) {
-                            NodeStatusDot(status: entry.nodeOnline ? .online : .offline, animated: entry.nodeOnline && entry.isApproved)
+                            NodeStatusDot(status: entry.nodeOnline ? .online : .offline, size: 7)
                             VStack(alignment: .leading, spacing: 1) {
                                 Text(entry.nodeName)
                                     .font(.callout.weight(.medium))

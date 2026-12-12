@@ -1,58 +1,44 @@
 import SwiftUI
 import HeadscaleKit
 
-// MARK: - Live Breathing Connection Pulse Dot
+// MARK: - Single-Point GPU-Native Control Plane Live Indicator
 
-/// Apple-native live status dot with a restrained concentric pulse ring for active connections.
-struct LivePulseDot: View {
+/// Calm, layout-isolated status glyph powered by native GPU `.symbolEffect(.breathe.plain)`.
+/// Strictly reserved for single-point Control Plane headers (never inside scrolling list/table rows).
+struct ControlPlaneLiveDot: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let color: Color
     var isActive: Bool = true
-    var size: CGFloat = 8
-    var pulseScale: CGFloat = 2.4
-
-    @State private var animating = false
+    var size: CGFloat = 9
 
     var body: some View {
-        ZStack {
-            if isActive && !reduceMotion {
-                Circle()
-                    .fill(color.opacity(animating ? 0 : 0.38))
-                    .frame(width: size, height: size)
-                    .scaleEffect(animating ? pulseScale : 1.0)
-            }
-            Circle()
-                .fill(color)
-                .frame(width: size, height: size)
-        }
-        .frame(width: size * 1.6, height: size * 1.6)
-        .onAppear {
-            startIfNeeded()
-        }
-        .onChange(of: isActive) { _, _ in
-            startIfNeeded()
-        }
-    }
-
-    private func startIfNeeded() {
-        guard isActive && !reduceMotion else {
-            animating = false
-            return
-        }
-        animating = false
-        withAnimation(AppleMotion.ambientPulse) {
-            animating = true
-        }
+        Image(systemName: "circle.fill")
+            .font(.system(size: size))
+            .foregroundStyle(color)
+            .symbolEffect(.breathe.plain, options: .repeating, isActive: isActive && !reduceMotion)
+            .frame(width: size + 2, height: size + 2)
+            .accessibilityHidden(true)
     }
 }
 
-// MARK: - Flowing Link Beam (Data / Control Plane Connection Stream)
+// MARK: - Native Indeterminate Activity Strip (Replaces 30fps TimelineView Beams)
 
-/// Animated Apple-style connection beam with smooth flowing signal packets along a horizontal link.
-struct FlowingLinkBeam: View {
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+/// Lightweight native SwiftUI linear activity indicator with zero TimelineView / Canvas overhead.
+struct InlineActivityBar: View {
+    var tint: Color = .accentColor
 
+    var body: some View {
+        ProgressView()
+            .progressViewStyle(.linear)
+            .tint(tint)
+            .controlSize(.mini)
+    }
+}
+
+// MARK: - Calm Vector Connection Line (Static at Rest, Native Symbol Effect While Probing)
+
+struct ConnectionLinkLine: View {
     enum StateKind: Equatable {
         case idle
         case active
@@ -75,59 +61,47 @@ struct FlowingLinkBeam: View {
     }
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion || state == .idle || state == .failed)) { context in
-            let time = context.date.timeIntervalSinceReferenceDate
-            let speed: Double = state == .probing ? 1.45 : (state == .warning ? 0.55 : 0.72)
-
-            Canvas { ctx, size in
-                let midY = size.height / 2
-                let start = CGPoint(x: 2, y: midY)
-                let end = CGPoint(x: max(2, size.width - 2), y: midY)
-
-                var basePath = Path()
-                basePath.move(to: start)
-                basePath.addLine(to: end)
-
-                if dashed || state == .warning || state == .failed {
-                    ctx.stroke(
-                        basePath,
-                        with: .color(tint.opacity(state == .failed ? 0.45 : 0.4)),
-                        style: StrokeStyle(lineWidth: 2, lineCap: .round, dash: [4, 4])
+        ZStack {
+            GeometryReader { geo in
+                let midY = geo.size.height / 2
+                Path { path in
+                    path.move(to: CGPoint(x: 2, y: midY))
+                    path.addLine(to: CGPoint(x: max(2, geo.size.width - 2), y: midY))
+                }
+                .stroke(
+                    tint.opacity(state == .active ? 0.55 : 0.40),
+                    style: StrokeStyle(
+                        lineWidth: 2,
+                        lineCap: .round,
+                        dash: (dashed || state == .warning || state == .failed) ? [4, 4] : []
                     )
-                } else {
-                    ctx.stroke(
-                        basePath,
-                        with: .color(tint.opacity(0.24)),
-                        style: StrokeStyle(lineWidth: 2, lineCap: .round)
-                    )
-                }
+                )
+            }
 
-                guard !reduceMotion, state == .active || state == .probing || state == .warning else {
-                    return
-                }
-
-                let span = max(1, end.x - start.x)
-                let packetCount = state == .probing ? 3 : 2
-                for i in 0..<packetCount {
-                    let phase = (time * speed + Double(i) / Double(packetCount)).truncatingRemainder(dividingBy: 1.0)
-                    let x = start.x + CGFloat(phase) * span
-                    let alpha = sin(phase * .pi)
-
-                    // Soft glow halo
-                    let glowRect = CGRect(x: x - 6, y: midY - 6, width: 12, height: 12)
-                    ctx.fill(Path(ellipseIn: glowRect), with: .color(tint.opacity(alpha * 0.25)))
-
-                    // Crisp packet core
-                    let coreRect = CGRect(x: x - 2.75, y: midY - 2.75, width: 5.5, height: 5.5)
-                    ctx.fill(Path(ellipseIn: coreRect), with: .color(tint.opacity(0.35 + alpha * 0.65)))
-                }
+            if state == .probing {
+                Image(systemName: "dot.radiowaves.left.and.right")
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
+                    .symbolEffect(.variableColor.iterative, isActive: true)
+                    .padding(.horizontal, 4)
+                    .background(AppleSurface.cardBackground, in: Capsule())
+            } else if state == .active {
+                Circle()
+                    .fill(tint)
+                    .frame(width: 5, height: 5)
+            } else if state == .failed {
+                Image(systemName: "xmark")
+                    .font(.system(size: 8, weight: .bold))
+                    .foregroundStyle(.red)
+                    .padding(3)
+                    .background(AppleSurface.cardBackground, in: Circle())
             }
         }
         .frame(height: 16)
     }
 }
 
-// MARK: - Server Connection Handshake Visual (Used in ServerEditorSheet & Live Status)
+// MARK: - Server Connection Handshake Visual (Used in ServerEditorSheet)
 
 enum HandshakeVisualPhase: Equatable {
     case idle
@@ -140,7 +114,7 @@ struct ConnectionHandshakeCard: View {
     let hostLabel: String
     let phase: HandshakeVisualPhase
 
-    private var beamState: FlowingLinkBeam.StateKind {
+    private var lineState: ConnectionLinkLine.StateKind {
         switch phase {
         case .idle: return .idle
         case .probing: return .probing
@@ -181,11 +155,11 @@ struct ConnectionHandshakeCard: View {
                     symbol: currentDeviceSymbol,
                     label: String(localized: "connection.local_device", defaultValue: "This Device"),
                     tint: .accentColor,
-                    pulsing: phase == .probing
+                    active: phase == .probing
                 )
 
                 VStack(spacing: 3) {
-                    FlowingLinkBeam(state: beamState, dashed: phase == .failed)
+                    ConnectionLinkLine(state: lineState, dashed: phase == .failed)
                     Text(
                         phase == .probing
                             ? "TLS / API"
@@ -193,8 +167,8 @@ struct ConnectionHandshakeCard: View {
                                 ? String(localized: "connection.interrupted", defaultValue: "Interrupted")
                                 : "HTTPS")
                     )
-                        .font(.caption2.monospaced())
-                        .foregroundStyle(statusTint)
+                    .font(.caption2.monospaced())
+                    .foregroundStyle(statusTint)
                 }
                 .frame(maxWidth: .infinity)
 
@@ -202,10 +176,7 @@ struct ConnectionHandshakeCard: View {
                     symbol: "server.rack",
                     label: hostLabel.isEmpty ? "Headscale" : hostLabel,
                     tint: statusTint,
-                    pulsing: {
-                        if case .connected = phase { return true }
-                        return false
-                    }()
+                    active: false
                 )
             }
 
@@ -246,19 +217,15 @@ struct ConnectionHandshakeCard: View {
         #endif
     }
 
-    private func endpointGlyph(symbol: String, label: String, tint: Color, pulsing: Bool) -> some View {
+    private func endpointGlyph(symbol: String, label: String, tint: Color, active: Bool) -> some View {
         VStack(spacing: 5) {
-            ZStack {
-                if pulsing {
-                    LivePulseDot(color: tint, isActive: true, size: 22, pulseScale: 1.75)
-                        .opacity(0.35)
-                }
-                Image(systemName: symbol)
-                    .font(.body.weight(.semibold))
-                    .foregroundStyle(tint)
-                    .frame(width: 40, height: 40)
-                    .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            }
+            Image(systemName: symbol)
+                .font(.body.weight(.semibold))
+                .foregroundStyle(tint)
+                .symbolEffect(.pulse, isActive: active)
+                .frame(width: 40, height: 40)
+                .background(tint.opacity(0.12), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+
             Text(label)
                 .font(.caption2)
                 .foregroundStyle(.secondary)
@@ -297,85 +264,83 @@ struct NodeConnectionPathCard: View {
     }
 
     var body: some View {
-        VStack(spacing: 12) {
-            HStack(spacing: 8) {
-                // Control Plane
+        HStack(spacing: 8) {
+            // Control Plane
+            VStack(spacing: 4) {
+                Image(systemName: "network")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(.blue)
+                    .frame(width: 34, height: 34)
+                    .background(Color.blue.opacity(0.12), in: Circle())
+                Text(serverName)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(1)
+                    .frame(maxWidth: 70)
+            }
+
+            // Control -> Node Link
+            VStack(spacing: 2) {
+                ConnectionLinkLine(
+                    state: isProbing ? .probing : (node.online ? .active : (node.isExpired() ? .failed : .idle))
+                )
+                Text(linkCaption)
+                    .font(.caption2.monospacedDigit())
+                    .foregroundStyle(node.online ? .secondary : .tertiary)
+                    .lineLimit(1)
+            }
+            .frame(maxWidth: .infinity)
+
+            // Target Node (static crisp status dot)
+            VStack(spacing: 4) {
+                ZStack(alignment: .bottomTrailing) {
+                    NodeIconAvatar(
+                        node: node,
+                        assignment: iconAssignment,
+                        size: 38
+                    )
+                    NodeStatusDot(
+                        status: node.status(),
+                        size: 8,
+                        ringColor: AppleSurface.cardBackground
+                    )
+                    .offset(x: 2, y: 2)
+                }
+                Text(node.displayName)
+                    .font(.caption2.weight(.semibold))
+                    .lineLimit(1)
+                    .frame(maxWidth: 76)
+            }
+
+            // Optional Route Forwarding Branch
+            if let routeSummary = routeSummaryText {
+                let hasPendingOnly = node.approvedRoutes.isEmpty && !node.pendingRoutes.isEmpty
+                VStack(spacing: 2) {
+                    ConnectionLinkLine(
+                        state: hasPendingOnly ? .warning : (node.online ? .active : .idle),
+                        dashed: hasPendingOnly
+                    )
+                    Text(
+                        hasPendingOnly
+                            ? String(localized: "connection.forwarding.pending", defaultValue: "Pending")
+                            : String(localized: "connection.forwarding.active", defaultValue: "Forwarding")
+                    )
+                    .font(.caption2)
+                    .foregroundStyle(hasPendingOnly ? .orange : .secondary)
+                }
+                .frame(maxWidth: 62)
+
                 VStack(spacing: 4) {
-                    Image(systemName: "network")
+                    Image(systemName: node.isExitNode ? "globe" : "point.3.connected.trianglepath.dotted")
                         .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.blue)
+                        .foregroundStyle(hasPendingOnly ? .orange : .teal)
                         .frame(width: 34, height: 34)
-                        .background(Color.blue.opacity(0.12), in: Circle())
-                    Text(serverName)
+                        .background((hasPendingOnly ? Color.orange : Color.teal).opacity(0.13), in: Circle())
+                    Text(routeSummary)
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                         .lineLimit(1)
-                        .frame(maxWidth: 70)
-                }
-
-                // Control -> Node Beam
-                VStack(spacing: 2) {
-                    FlowingLinkBeam(
-                        state: isProbing ? .probing : (node.online ? .active : (node.isExpired() ? .failed : .idle))
-                    )
-                    Text(linkCaption)
-                        .font(.caption2.monospacedDigit())
-                        .foregroundStyle(node.online ? .secondary : .tertiary)
-                        .lineLimit(1)
-                }
-                .frame(maxWidth: .infinity)
-
-                // Target Node
-                VStack(spacing: 4) {
-                    ZStack(alignment: .bottomTrailing) {
-                        NodeIconAvatar(
-                            node: node,
-                            assignment: iconAssignment,
-                            size: 38
-                        )
-                        LivePulseDot(
-                            color: node.status() == .online ? .green : (node.status() == .expired ? .red : .secondary),
-                            isActive: node.status() == .online,
-                            size: 7
-                        )
-                        .offset(x: 3, y: 3)
-                    }
-                    Text(node.displayName)
-                        .font(.caption2.weight(.semibold))
-                        .lineLimit(1)
-                        .frame(maxWidth: 76)
-                }
-
-                // Optional Route Forwarding Branch
-                if let routeSummary = routeSummaryText {
-                    let hasPendingOnly = node.approvedRoutes.isEmpty && !node.pendingRoutes.isEmpty
-                    VStack(spacing: 2) {
-                        FlowingLinkBeam(
-                            state: hasPendingOnly ? .warning : (node.online ? .active : .idle),
-                            dashed: hasPendingOnly
-                        )
-                        Text(
-                            hasPendingOnly
-                                ? String(localized: "connection.forwarding.pending", defaultValue: "Pending")
-                                : String(localized: "connection.forwarding.active", defaultValue: "Forwarding")
-                        )
-                            .font(.caption2)
-                            .foregroundStyle(hasPendingOnly ? .orange : .secondary)
-                    }
-                    .frame(maxWidth: 62)
-
-                    VStack(spacing: 4) {
-                        Image(systemName: node.isExitNode ? "globe" : "point.3.connected.trianglepath.dotted")
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(hasPendingOnly ? .orange : .teal)
-                            .frame(width: 34, height: 34)
-                            .background((hasPendingOnly ? Color.orange : Color.teal).opacity(0.13), in: Circle())
-                        Text(routeSummary)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .frame(maxWidth: 68)
-                    }
+                        .frame(maxWidth: 68)
                 }
             }
         }
@@ -401,111 +366,80 @@ struct NodeConnectionPathCard: View {
     }
 }
 
-// MARK: - Animated Apple Mesh Constellation (Welcome Onboarding & Empty Hero)
+// MARK: - Calm Apple Setup Mesh Emblem (Welcome Onboarding)
 
-struct MeshConstellationHero: View {
+struct MeshEmblemHero: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
-    private struct OrbitNode {
+    private struct Satellite {
         let angleDegrees: Double
         let radiusFactor: CGFloat
         let symbol: String
         let tint: Color
     }
 
-    private let satellites: [OrbitNode] = [
-        OrbitNode(angleDegrees: -145, radiusFactor: 0.78, symbol: "laptopcomputer", tint: .blue),
-        OrbitNode(angleDegrees: -32, radiusFactor: 0.80, symbol: "iphone", tint: .teal),
-        OrbitNode(angleDegrees: 38, radiusFactor: 0.76, symbol: "wifi.router", tint: .green),
-        OrbitNode(angleDegrees: 142, radiusFactor: 0.78, symbol: "server.rack", tint: .indigo)
+    private let satellites: [Satellite] = [
+        Satellite(angleDegrees: -142, radiusFactor: 0.78, symbol: "laptopcomputer", tint: .blue),
+        Satellite(angleDegrees: -34, radiusFactor: 0.80, symbol: "iphone", tint: .teal),
+        Satellite(angleDegrees: 36, radiusFactor: 0.78, symbol: "wifi.router", tint: .green),
+        Satellite(angleDegrees: 144, radiusFactor: 0.78, symbol: "server.rack", tint: .indigo)
     ]
 
     var body: some View {
-        TimelineView(.animation(minimumInterval: 1.0 / 30.0, paused: reduceMotion)) { context in
-            let t = reduceMotion ? 0 : context.date.timeIntervalSinceReferenceDate
+        GeometryReader { geo in
+            let center = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
+            let maxRadius = min(geo.size.width, geo.size.height) * 0.44
 
-            GeometryReader { geo in
-                let center = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
-                let maxRadius = min(geo.size.width, geo.size.height) * 0.44
-
-                ZStack {
-                    Canvas { ctx, _ in
-                        // Subtle concentric Apple radar rings
-                        for factor in [0.46, 0.78, 1.0] as [CGFloat] {
-                            let r = maxRadius * factor
-                            let rect = CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)
-                            ctx.stroke(
-                                Path(ellipseIn: rect),
-                                with: .color(Color.accentColor.opacity(0.09)),
-                                style: StrokeStyle(lineWidth: 1, dash: factor == 1.0 ? [3, 4] : [])
-                            )
-                        }
-
-                        // Soft breathing halo from center
-                        let pulsePhase = (t * 0.42).truncatingRemainder(dividingBy: 1.0)
-                        let pulseR = maxRadius * (0.28 + CGFloat(pulsePhase) * 0.68)
-                        let pulseRect = CGRect(x: center.x - pulseR, y: center.y - pulseR, width: pulseR * 2, height: pulseR * 2)
+            ZStack {
+                Canvas { ctx, _ in
+                    for factor in [0.48, 0.78, 1.0] as [CGFloat] {
+                        let r = maxRadius * factor
+                        let rect = CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)
                         ctx.stroke(
-                            Path(ellipseIn: pulseRect),
-                            with: .color(Color.accentColor.opacity((1 - pulsePhase) * 0.22)),
-                            style: StrokeStyle(lineWidth: 1.5)
+                            Path(ellipseIn: rect),
+                            with: .color(Color.accentColor.opacity(0.09)),
+                            style: StrokeStyle(lineWidth: 1, dash: factor == 1.0 ? [3, 4] : [])
                         )
-
-                        // Connecting lines & flowing signal dots
-                        for (idx, sat) in satellites.enumerated() {
-                            let pt = satellitePosition(sat, center: center, maxRadius: maxRadius, time: t, idx: idx)
-                            var path = Path()
-                            path.move(to: center)
-                            path.addLine(to: pt)
-                            ctx.stroke(path, with: .color(sat.tint.opacity(0.24)), lineWidth: 1.5)
-
-                            if !reduceMotion {
-                                let flow = (t * 0.55 + Double(idx) * 0.27).truncatingRemainder(dividingBy: 1.0)
-                                let px = center.x + (pt.x - center.x) * CGFloat(flow)
-                                let py = center.y + (pt.y - center.y) * CGFloat(flow)
-                                let dotRect = CGRect(x: px - 2.8, y: py - 2.8, width: 5.6, height: 5.6)
-                                ctx.fill(Path(ellipseIn: dotRect), with: .color(sat.tint.opacity(sin(flow * .pi) * 0.85)))
-                            }
-                        }
                     }
 
-                    // Satellite device badges
-                    ForEach(Array(satellites.enumerated()), id: \.offset) { idx, sat in
-                        let pt = satellitePosition(sat, center: center, maxRadius: maxRadius, time: t, idx: idx)
-                        Image(systemName: sat.symbol)
-                            .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(sat.tint)
-                            .frame(width: 36, height: 36)
-                            .background(AppleSurface.cardBackground, in: Circle())
-                            .overlay(Circle().strokeBorder(sat.tint.opacity(0.22), lineWidth: 1))
-                            .shadow(color: .black.opacity(0.06), radius: 6, y: 3)
-                            .position(pt)
+                    for sat in satellites {
+                        let pt = position(for: sat, center: center, maxRadius: maxRadius)
+                        var path = Path()
+                        path.move(to: center)
+                        path.addLine(to: pt)
+                        ctx.stroke(path, with: .color(sat.tint.opacity(0.22)), lineWidth: 1.5)
                     }
-
-                    // Center TailMesh Hub
-                    Image(systemName: "network")
-                        .font(.system(size: 28, weight: .semibold))
-                        .foregroundStyle(.white)
-                        .frame(width: 62, height: 62)
-                        .background(
-                            LinearGradient(
-                                colors: [Color.blue, Color.blue.opacity(0.82)],
-                                startPoint: .topLeading,
-                                endPoint: .bottomTrailing
-                            ),
-                            in: RoundedRectangle(cornerRadius: 18, style: .continuous)
-                        )
-                        .shadow(color: Color.blue.opacity(0.28), radius: 14, y: 6)
-                        .position(center)
                 }
+
+                ForEach(Array(satellites.enumerated()), id: \.offset) { _, sat in
+                    let pt = position(for: sat, center: center, maxRadius: maxRadius)
+                    Image(systemName: sat.symbol)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(sat.tint)
+                        .frame(width: 36, height: 36)
+                        .background(AppleSurface.cardBackground, in: Circle())
+                        .shadow(color: .black.opacity(0.06), radius: 6, y: 2)
+                        .position(pt)
+                }
+
+                Image(systemName: "network")
+                    .font(.system(size: 28, weight: .semibold))
+                    .foregroundStyle(.white)
+                    .symbolEffect(.breathe.plain, options: .repeating, isActive: !reduceMotion)
+                    .frame(width: 64, height: 64)
+                    .background(
+                        Color.accentColor.gradient,
+                        in: RoundedRectangle(cornerRadius: 18, style: .continuous)
+                    )
+                    .shadow(color: Color.accentColor.opacity(0.26), radius: 14, y: 6)
+                    .position(center)
             }
         }
-        .frame(width: 228, height: 228)
+        .frame(width: 224, height: 224)
     }
 
-    private func satellitePosition(_ sat: OrbitNode, center: CGPoint, maxRadius: CGFloat, time: Double, idx: Int) -> CGPoint {
-        let drift = reduceMotion ? 0 : sin(time * 0.8 + Double(idx) * 1.4) * 4.5
-        let rad = (sat.angleDegrees + drift) * .pi / 180
+    private func position(for sat: Satellite, center: CGPoint, maxRadius: CGFloat) -> CGPoint {
+        let rad = sat.angleDegrees * .pi / 180
         let r = maxRadius * sat.radiusFactor
         return CGPoint(x: center.x + cos(rad) * r, y: center.y + sin(rad) * r)
     }

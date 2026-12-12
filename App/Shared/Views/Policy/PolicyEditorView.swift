@@ -17,6 +17,7 @@ struct PolicyEditorView: View {
     }
 
     @Environment(AppStore.self) private var store
+    @Environment(TailMeshAssistantController.self) private var assistantController
 
     @State private var draftPolicy = ""
     @State private var editorTab: EditorTab = .edit
@@ -69,6 +70,12 @@ struct PolicyEditorView: View {
                     Label("policy.toolbar.history", systemImage: "clock.arrow.circlepath")
                 }
 
+                #if os(iOS)
+                AssistantToolbarButton(assistant: assistantController.manager) {
+                    store.presentAssistantSheet = true
+                }
+                #endif
+
                 if store.capabilities.supportsPolicyReload && isFilePolicyMode {
                     Button {
                         Task {
@@ -92,8 +99,12 @@ struct PolicyEditorView: View {
                 }
                 .disabled(store.isLoadingPolicy)
                 #endif
+            }
 
-                if !isFilePolicyMode {
+            if !isFilePolicyMode {
+                ToolbarSpacer(.fixed, placement: .primaryAction)
+
+                ToolbarItemGroup(placement: .primaryAction) {
                     Button {
                         Task { await runCheck() }
                     } label: {
@@ -233,16 +244,12 @@ struct PolicyEditorView: View {
                 }
 
                 if isChecking || isPublishing || store.isLoadingPolicy {
-                    FlowingLinkBeam(state: .probing)
+                    InlineActivityBar()
                         .transition(.opacity)
                 }
             }
             .padding(14)
-            .background(AppleSurface.cardBackground, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5)
-            )
+            .background(AppleSurface.cardBackground, in: RoundedRectangle(cornerRadius: AppleRadius.card, style: .continuous))
             .padding(.horizontal, 16)
             .padding(.top, 8)
 
@@ -303,15 +310,12 @@ struct PolicyEditorView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .background(AppleSurface.cardBackground, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 20, style: .continuous)
-                    .strokeBorder(Color.primary.opacity(0.06), lineWidth: 0.5)
-            )
+            .background(AppleSurface.cardBackground, in: RoundedRectangle(cornerRadius: AppleRadius.card, style: .continuous))
             .padding(.horizontal, 16)
             .padding(.bottom, 12)
         }
         .background(AppleSurface.groupedBackground.ignoresSafeArea())
+        .scrollEdgeEffectStyle(.soft, for: .all)
         .navigationBarTitleDisplayMode(.large)
         .animation(AppleMotion.snappy, value: editorTab)
         .animation(AppleMotion.smooth, value: checkStatus)
@@ -399,7 +403,7 @@ struct PolicyEditorView: View {
                 }
 
                 if isChecking || isPublishing || store.isLoadingPolicy {
-                    FlowingLinkBeam(state: .probing)
+                    InlineActivityBar()
                 }
             }
             .padding(.horizontal, 16)
@@ -648,8 +652,9 @@ private struct PublishPolicyConfirmSheet: View {
                 .background(Color.green.opacity(0.11))
 
                 if isPublishing {
-                    FlowingLinkBeam(state: .probing)
+                    InlineActivityBar()
                         .padding(.horizontal, 14)
+                        .padding(.vertical, 6)
                 }
 
                 Divider()

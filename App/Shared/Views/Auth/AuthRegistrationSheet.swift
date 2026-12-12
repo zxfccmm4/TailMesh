@@ -110,7 +110,7 @@ struct AuthRegistrationSheet: View {
                 if isSubmitting {
                     Section {
                         VStack(spacing: 8) {
-                            FlowingLinkBeam(state: .probing)
+                            InlineActivityBar()
                             Text("auth.submitting_handshake")
                                 .font(.caption)
                                 .foregroundStyle(.secondary)

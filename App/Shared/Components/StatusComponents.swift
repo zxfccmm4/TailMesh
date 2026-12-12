@@ -16,11 +16,13 @@ extension ServerBadgeColor {
     }
 }
 
-// MARK: - Status Indicator
+// MARK: - Crisp Static Semantic Status Dot (120Hz List-Safe)
 
+/// Pure static semantic status indicator. Zero infinite animations, zero cell reuse drift.
 struct NodeStatusDot: View {
     let status: HSNodeStatus
-    var animated: Bool = false
+    var size: CGFloat = 8
+    var ringColor: Color? = nil
 
     private var color: Color {
         switch status {
@@ -31,22 +33,22 @@ struct NodeStatusDot: View {
     }
 
     var body: some View {
-        Group {
-            if animated && status == .online {
-                LivePulseDot(color: .green, isActive: true, size: 8, pulseScale: 2.2)
-            } else {
-                Circle()
-                    .fill(color)
-                    .frame(width: 8, height: 8)
+        Circle()
+            .fill(color)
+            .frame(width: size, height: size)
+            .overlay {
+                if let ringColor {
+                    Circle()
+                        .stroke(ringColor, lineWidth: 1.5)
+                }
             }
-        }
-        .accessibilityLabel(
-            status == .online
-                ? String(localized: "common.online", defaultValue: "Online")
-                : (status == .expired
-                    ? String(localized: "common.expired", defaultValue: "Expired")
-                    : String(localized: "common.offline", defaultValue: "Offline"))
-        )
+            .accessibilityLabel(
+                status == .online
+                    ? String(localized: "common.online", defaultValue: "Online")
+                    : (status == .expired
+                        ? String(localized: "common.expired", defaultValue: "Expired")
+                        : String(localized: "common.offline", defaultValue: "Offline"))
+            )
     }
 }
 
@@ -63,13 +65,52 @@ struct SettingsIconBadge: View {
             .foregroundStyle(.white)
             .frame(width: size, height: size)
             .background(
-                LinearGradient(
-                    colors: [tint, tint.opacity(0.84)],
-                    startPoint: .top,
-                    endPoint: .bottom
-                ),
+                tint.gradient,
                 in: RoundedRectangle(cornerRadius: size * 0.26, style: .continuous)
             )
+    }
+}
+
+// MARK: - Apple Home / Mail Style Compact Filter Chip
+
+struct AppleFilterChip: View {
+    let title: String
+    var count: Int? = nil
+    var dotColor: Color? = nil
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button {
+            AppleHaptics.selection()
+            action()
+        } label: {
+            HStack(spacing: 5) {
+                if let dotColor, !isSelected {
+                    Circle()
+                        .fill(dotColor)
+                        .frame(width: 6, height: 6)
+                }
+                Text(title)
+                    .font(.subheadline.weight(isSelected ? .semibold : .medium))
+                    .lineLimit(1)
+                if let count {
+                    Text("\(count)")
+                        .font(.caption.weight(.semibold).monospacedDigit())
+                        .foregroundStyle(isSelected ? .white.opacity(0.85) : .secondary)
+                        .contentTransition(.numericText())
+                }
+            }
+            .foregroundStyle(isSelected ? .white : .primary)
+            .padding(.horizontal, 12)
+            .padding(.vertical, 7)
+            .background(
+                isSelected ? AnyShapeStyle(Color.accentColor) : AnyShapeStyle(AppleSurface.cardBackground),
+                in: Capsule()
+            )
+        }
+        .buttonStyle(.plain)
+        .animation(AppleMotion.snappy, value: isSelected)
     }
 }
 
@@ -110,18 +151,18 @@ struct BadgePill: View {
     var monospaced: Bool = false
 
     var body: some View {
-        HStack(spacing: 4) {
+        HStack(spacing: 3.5) {
             if let icon {
                 Image(systemName: icon)
                     .font(.caption2.weight(.semibold))
             }
             Text(text)
-                .font(monospaced ? .caption.monospaced().monospacedDigit() : .caption.weight(.medium))
+                .font(monospaced ? .caption2.monospaced().monospacedDigit().weight(.medium) : .caption2.weight(.semibold))
                 .lineLimit(1)
         }
         .foregroundStyle(tone.foreground)
-        .padding(.horizontal, 8)
-        .padding(.vertical, 3)
+        .padding(.horizontal, 7)
+        .padding(.vertical, 2.5)
         .background(tone.background, in: Capsule())
     }
 }
@@ -132,6 +173,7 @@ struct LatencyBadge: View {
     let online: Bool
     let result: LatencyProbeResult?
     let isProbing: Bool
+    var compactPlain: Bool = false
 
     var body: some View {
         Group {
@@ -142,13 +184,23 @@ struct LatencyBadge: View {
             } else if let result {
                 switch result {
                 case .measured(let ms):
-                    let tone: BadgeTone = ms < 40 ? .success : (ms < 120 ? .accent : .warning)
+                    let tone: BadgeTone = ms < 45 ? .success : (ms < 120 ? .accent : .warning)
                     let formatted = ms < 10 ? String(format: "%.1f ms", ms) : String(format: "%.0f ms", ms)
-                    BadgePill(text: formatted, tone: tone, monospaced: true)
-                        .transition(.scale(scale: 0.9).combined(with: .opacity))
+                    if compactPlain {
+                        Text(formatted)
+                            .font(.caption.monospacedDigit().weight(.medium))
+                            .foregroundStyle(tone.foreground)
+                    } else {
+                        BadgePill(text: formatted, tone: tone, monospaced: true)
+                    }
                 case .timeout:
-                    BadgePill(text: String(localized: "common.timeout", defaultValue: "Timeout"), tone: .warning)
-                        .transition(.opacity)
+                    if compactPlain {
+                        Text("common.timeout")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    } else {
+                        BadgePill(text: String(localized: "common.timeout", defaultValue: "Timeout"), tone: .warning)
+                    }
                 }
             } else if isProbing {
                 HStack(spacing: 4) {
@@ -156,9 +208,11 @@ struct LatencyBadge: View {
                         .font(.caption2)
                         .foregroundStyle(Color.accentColor)
                         .symbolEffect(.pulse.byLayer, isActive: true)
-                    Text("common.probing")
-                        .font(.caption2)
-                        .foregroundStyle(.secondary)
+                    if !compactPlain {
+                        Text("common.probing")
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
+                    }
                 }
             } else {
                 Text("—")
@@ -166,7 +220,6 @@ struct LatencyBadge: View {
                     .foregroundStyle(.tertiary)
             }
         }
-        .animation(AppleMotion.snappy, value: isProbing)
     }
 }
 
@@ -228,104 +281,6 @@ struct OSPlatformIcon: View {
             .symbolRenderingMode(.hierarchical)
             .foregroundStyle(.secondary)
             .frame(width: 24)
-    }
-}
-
-// MARK: - Apple Summary Metric Tile (Reminders / Home / Health Style)
-
-struct SummaryMetricTile: View {
-    let title: String
-    let value: String
-    let systemImage: String
-    let tint: Color
-    var subtitle: String? = nil
-    var isSelected: Bool = false
-    var action: (() -> Void)? = nil
-
-    #if os(iOS)
-    private let cornerRadius: CGFloat = 20
-    #else
-    private let cornerRadius: CGFloat = 14
-    #endif
-
-    var body: some View {
-        Group {
-            if let action {
-                Button {
-                    AppleHaptics.selection()
-                    action()
-                } label: {
-                    tileBody
-                }
-                .buttonStyle(AppleCardButtonStyle(pressedScale: 0.965))
-            } else {
-                tileBody
-            }
-        }
-    }
-
-    private var tileBody: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            HStack(alignment: .center) {
-                Image(systemName: systemImage)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(isSelected ? .white : tint)
-                    .frame(width: 28, height: 28)
-                    .background(isSelected ? tint : tint.opacity(0.14), in: Circle())
-                    .symbolEffect(.bounce, value: isSelected)
-                Spacer()
-                Text(value)
-                    .font(.title2.weight(.bold).monospacedDigit())
-                    .foregroundStyle(.primary)
-                    .contentTransition(.numericText())
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.75)
-            }
-
-            VStack(alignment: .leading, spacing: 2) {
-                Text(title)
-                    .font(.subheadline.weight(.semibold))
-                    .foregroundStyle(.primary)
-                    .lineLimit(1)
-                if let subtitle, !subtitle.isEmpty {
-                    Text(subtitle)
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                        .lineLimit(1)
-                }
-            }
-        }
-        .padding(14)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(AppleSurface.cardBackground, in: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-        .overlay(
-            RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                .strokeBorder(isSelected ? tint : Color.primary.opacity(0.06), lineWidth: isSelected ? 1.5 : 0.5)
-        )
-        .animation(AppleMotion.snappy, value: isSelected)
-    }
-}
-
-// Backwards-compatible alias for macOS summary grids
-struct KPICard: View {
-    let title: String
-    let value: String
-    let subtitle: String
-    let systemImage: String
-    var tone: BadgeTone = .accent
-    var isSelected: Bool = false
-    var action: (() -> Void)? = nil
-
-    var body: some View {
-        SummaryMetricTile(
-            title: title,
-            value: value,
-            systemImage: systemImage,
-            tint: tone == .neutral ? .secondary : tone.foreground,
-            subtitle: subtitle,
-            isSelected: isSelected,
-            action: action
-        )
     }
 }
 
@@ -446,8 +401,7 @@ struct ToastBannerView: View {
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .glassEffect(.regular, in: Capsule())
-        .shadow(color: .black.opacity(0.10), radius: 12, y: 4)
+        .glassEffect(.regular, in: .capsule)
         .padding(.horizontal, 16)
     }
 }
