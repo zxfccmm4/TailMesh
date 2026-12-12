@@ -4,6 +4,15 @@ All notable changes to **TailMesh** are documented in this file.
 
 **English** · [简体中文](./CHANGELOG.zh-CN.md)
 
+## v0.3.1 - 2026-12-12
+
+### Improvements
+- **Upgrade `AssistantKit` to `v0.3.3`**: Adopts streaming hot-path optimizations, O(1) conversation lookup with LRU session caching, debounced write coalescing, and bounded cancellable full-text search.
+- **Markdown, Metal FX & Long-Image Export Performance**: Enables `MarkdownView` render caching and decoded image caching, isolates `@Observable` view invalidation boundaries, compiles Metal disintegration pipelines asynchronously off `@MainActor`, and offloads PNG encoding with bounded image capture ceilings.
+
+### Fixes
+- **Core Safety & Concurrency Hardening**: Incorporates `AssistantKit v0.3.3` stability fixes including image/audio buffer safety, coalesced MCP handshakes and SSE framing, credential/header precedence fixes, debounced index flushing, and `CADisplayLink` retain-cycle resolution.
+
 ## v0.3.0 - 2026-12-12
 
 ### Features
