@@ -33,10 +33,10 @@ enum NodeFilter: String, CaseIterable, Identifiable {
     var dotColor: Color? {
         switch self {
         case .all: return nil
-        case .online: return .green
-        case .offline: return .secondary
-        case .pending: return .orange
-        case .expired: return .red
+        case .online: return SlackWater.healthyGreen
+        case .offline: return SlackWater.tertiary
+        case .pending: return SlackWater.sunAmber
+        case .expired: return SlackWater.nowRed
         }
     }
 }
@@ -64,6 +64,7 @@ enum NodeSortOrder: String, CaseIterable, Identifiable {
 struct NodesView: View {
     @Environment(AppStore.self) private var store
     @Environment(TailMeshAssistantController.self) private var assistantController
+    @Environment(\.colorScheme) private var colorScheme
 
     @State private var searchText = ""
     @State private var filter: NodeFilter = .all
@@ -90,6 +91,58 @@ struct NodesView: View {
         }
         guard !values.isEmpty else { return nil }
         return values.reduce(0, +) / Double(values.count)
+    }
+
+    private var onlinePercentText: String {
+        guard !store.nodes.isEmpty else { return "—" }
+        let pct = Int(round(Double(store.onlineNodeCount) / Double(store.nodes.count) * 100.0))
+        return "\(pct)%"
+    }
+
+    private var averageLatencyShortText: String {
+        guard let avg = averageLatencyMs else { return "—" }
+        return avg < 10 ? String(format: "%.1fms", avg) : String(format: "%.0fms", avg)
+    }
+
+    private var telemetryWavePoints: [MeshTelemetryWaveView.TelemetryPoint] {
+        store.nodes
+            .filter(\.online)
+            .sorted { a, b in
+                a.displayName.localizedCaseInsensitiveCompare(b.displayName) == .orderedAscending
+            }
+            .map { node in
+                let ms: Double? = {
+                    guard let ip = node.ipv4, case .measured(let value) = store.latencies[ip] else { return nil }
+                    return value
+                }()
+                return MeshTelemetryWaveView.TelemetryPoint(
+                    id: node.id,
+                    label: node.displayName,
+                    valueMs: ms,
+                    isOnline: node.online
+                )
+            }
+    }
+
+    private var telemetryAxisLabels: [String] {
+        let onlineNodes = store.nodes.filter(\.online)
+        let measured = onlineNodes.compactMap { node -> Double? in
+            guard let ip = node.ipv4, case .measured(let ms) = store.latencies[ip] else { return nil }
+            return ms
+        }
+        if measured.count >= 2, let best = measured.min(), let worst = measured.max() {
+            let fmt: (Double) -> String = { $0 < 10 ? String(format: "%.1fms", $0) : String(format: "%.0fms", $0) }
+            return [fmt(best), averageLatencyShortText, fmt(worst)]
+        }
+        var parts: [String] = []
+        if let gen = store.overview?.capabilities.generation.rawValue {
+            parts.append(gen)
+        }
+        if let ver = store.overview?.version?.displayVersion {
+            parts.append(ver)
+        }
+        parts.append("\(store.onlineNodeCount)/\(store.nodes.count)")
+        return parts
     }
 
     private var navigationSubtitleText: String {
@@ -156,11 +209,13 @@ struct NodesView: View {
             #if os(macOS)
             macOSContent
             #else
-            iOSAppleNativeContent
+            iOSSlackWaterContent
             #endif
         }
         .navigationTitle("nav.tab.nodes")
+        #if os(macOS)
         .navigationSubtitle(navigationSubtitleText)
+        #endif
         .searchable(text: $searchText, prompt: "nodes.search.prompt")
         .sheet(item: $renamingNode) { node in
             RenameNodeSheet(node: node)
@@ -188,6 +243,29 @@ struct NodesView: View {
             }
             #endif
         }
+        #if DEBUG && os(iOS)
+        .navigationDestination(isPresented: $showInspector) {
+            if let first = store.nodes.first {
+                NodeDetailInspector(
+                    node: first,
+                    onCustomizeIcon: { iconPickingNode = $0 },
+                    onRename: { renamingNode = $0 },
+                    onRoutes: { routingNode = $0 },
+                    onTags: { taggingNode = $0 },
+                    onExpiry: { expiringNode = $0 },
+                    onDelete: { deletingNode = $0 }
+                )
+                .environment(store)
+            }
+        }
+        .onAppear {
+            if ProcessInfo.processInfo.arguments.contains("--open-first-node"),
+               !showInspector,
+               !store.nodes.isEmpty {
+                showInspector = true
+            }
+        }
+        #endif
         .sheet(item: $iconPickingNode) { node in
             NodeIconPickerSheet(node: node)
                 .environment(store)
@@ -217,123 +295,156 @@ struct NodesView: View {
         }
     }
 
-    // MARK: - iOS 26 Sculpted Mesh Dashboard + Liquid Glass Filter Rail + 120Hz List
+    // MARK: - iOS Slack Water Cover (Now Figure + 4-Part Strip + Edge-to-Edge Wave + Overlapping Sheet)
 
     #if os(iOS)
-    private var iOSAppleNativeContent: some View {
-        List {
-            // 1. Sculpted Mesh Health & Telemetry Hero Card
-            if let ov = store.overview {
-                Section {
-                    iOSMeshHeroCard(overview: ov)
-                        .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
-                        .listRowBackground(Color.clear)
-                }
-            }
+    private var iOSSlackWaterContent: some View {
+        let isSearching = !searchText.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
 
-            // 2. Liquid Glass Horizontal Filter Rail
-            Section {
-                GlassFilterRail {
-                    ForEach(NodeFilter.allCases) { item in
-                        let itemCount = count(for: item)
-                        if item == .all || item == .online || item == .offline || itemCount > 0 || filter == item {
-                            AppleFilterChip(
-                                title: item.shortChipTitle,
-                                count: itemCount,
-                                dotColor: item.dotColor,
-                                isSelected: filter == item
-                            ) {
-                                toggleFilter(item)
+        return ScrollView {
+            VStack(spacing: 0) {
+                if !isSearching {
+                    iOSCoverHeader
+                    iOSFourPartTelemetryStrip
+                    if store.isLoading || store.isProbingLatency {
+                        InlineActivityBar()
+                            .padding(.horizontal, 20)
+                            .padding(.top, 8)
+                    }
+                    MeshTelemetryWaveView(
+                        points: telemetryWavePoints,
+                        onlineCount: store.onlineNodeCount,
+                        totalCount: store.nodes.count,
+                        averageLatencyMs: averageLatencyMs,
+                        healthy: store.overview?.healthy ?? true,
+                        statusCaption: store.lastUpdatedAt.map { TimeDisplay.shortClock($0) }
+                            ?? (store.overview?.capabilities.generation.rawValue ?? "Live"),
+                        height: 214,
+                        axisLabels: telemetryAxisLabels
+                    )
+                    .padding(.top, 4)
+                }
+
+                // Overlapping #FAFAF8 Sheet (26pt Top Corners, Upward Blue-Tinted Shadow)
+                VStack(alignment: .leading, spacing: 14) {
+                    // Filter Rail
+                    SlackFilterRail(spacing: 6) {
+                        ForEach(NodeFilter.allCases) { item in
+                            let itemCount = count(for: item)
+                            if item == .all || item == .online || item == .offline || itemCount > 0 || filter == item {
+                                SlackFilterChip(
+                                    title: item.shortChipTitle,
+                                    count: itemCount,
+                                    dotColor: item.dotColor,
+                                    isSelected: filter == item
+                                ) {
+                                    toggleFilter(item)
+                                }
                             }
                         }
                     }
-                }
-                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-                .listRowBackground(Color.clear)
-            }
 
-            // 3. Crisp Node List (Static Status Dots, Native Push Navigation)
-            Section {
-                if filteredNodes.isEmpty {
-                    ContentUnavailableView(
-                        store.nodes.isEmpty
-                            ? String(localized: "nodes.empty.no_nodes_title", defaultValue: "No Registered Nodes")
-                            : String(localized: "nodes.empty.no_match_title", defaultValue: "No Matching Nodes"),
-                        systemImage: store.nodes.isEmpty ? "server.rack" : "magnifyingglass",
-                        description: Text(
+                    // Actionable Pending Routes Banner (Slack Water #EAF1F8 Banner Pattern)
+                    if store.pendingRouteCount > 0 && filter != .expired && !isSearching {
+                        HStack(spacing: 12) {
+                            Image(systemName: "point.3.connected.trianglepath.dotted")
+                                .font(.system(size: 18, weight: .semibold))
+                                .foregroundStyle(SlackWater.blue)
+                                .frame(width: 24)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(String(localized: "menubar.pending_routes_banner", defaultValue: "\(store.pendingRouteCount) pending routes"))
+                                    .font(.system(size: 14.5, weight: .semibold))
+                                    .foregroundStyle(SlackWater.ink)
+                                Text("nodes.filter.pending")
+                                    .font(.system(size: 12.5))
+                                    .foregroundStyle(SlackWater.secondary)
+                                    .lineLimit(1)
+                            }
+                            Spacer(minLength: 6)
+                            Button("menubar.approve_all") {
+                                AppleHaptics.success()
+                                Task { await store.approveAllPendingRoutes() }
+                            }
+                            .buttonStyle(SlackPrimaryButtonStyle(compact: true))
+                            .disabled(store.isMutating)
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 12)
+                        .slackBanner()
+                    }
+
+                    // Section Heading Row
+                    HStack(alignment: .firstTextBaseline) {
+                        Text(String(localized: "common.section_count", defaultValue: "\(filter.title) (\(filteredNodes.count))"))
+                            .font(.system(size: 15, weight: .semibold))
+                            .foregroundStyle(SlackWater.text)
+                        Spacer()
+                        if sortOrder != .status {
+                            Text(sortOrder.title)
+                                .font(.system(size: 12.5, weight: .medium))
+                                .foregroundStyle(SlackWater.secondary)
+                        }
+                    }
+                    .padding(.horizontal, 2)
+
+                    // Plain White 18pt Node Table Card
+                    if filteredNodes.isEmpty {
+                        ContentUnavailableView(
                             store.nodes.isEmpty
-                                ? String(localized: "nodes.empty.no_nodes_ios_desc", defaultValue: "Go to Keys to create a Pre-Auth Key, or tap the top-right button to approve a new device.")
-                                : String(localized: "nodes.empty.no_match_desc", defaultValue: "Try changing your search term or switching filters.")
+                                ? String(localized: "nodes.empty.no_nodes_title", defaultValue: "No Registered Nodes")
+                                : String(localized: "nodes.empty.no_match_title", defaultValue: "No Matching Nodes"),
+                            systemImage: store.nodes.isEmpty ? "server.rack" : "magnifyingglass",
+                            description: Text(
+                                store.nodes.isEmpty
+                                    ? String(localized: "nodes.empty.no_nodes_ios_desc", defaultValue: "Go to Keys to create a Pre-Auth Key, or tap the top-right button to approve a new device.")
+                                    : String(localized: "nodes.empty.no_match_desc", defaultValue: "Try changing your search term or switching filters.")
+                            )
                         )
-                    )
-                    .listRowBackground(Color.clear)
-                } else {
-                    ForEach(filteredNodes) { node in
-                        NavigationLink(value: node.id) {
-                            iOSNativeNodeRow(node)
-                        }
-                        .swipeActions(edge: .leading, allowsFullSwipe: true) {
-                            if let ip = node.ipv4 {
-                                Button {
-                                    store.copyToClipboard(ip, label: ip)
-                                } label: {
-                                    Label("common.copy_ip", systemImage: "doc.on.doc")
+                        .padding(.vertical, 28)
+                        .frame(maxWidth: .infinity)
+                        .slackCard()
+                    } else {
+                        LazyVStack(spacing: 0) {
+                            ForEach(Array(filteredNodes.enumerated()), id: \.element.id) { index, node in
+                                if index > 0 {
+                                    SlackHairline(leadingInset: 62)
                                 }
-                                .tint(.blue)
-                            }
-                            if node.hasAnyRoutes {
-                                Button {
-                                    routingNode = node
-                                } label: {
-                                    Label("nav.tab.routes", systemImage: "point.3.connected.trianglepath.dotted")
+                                NavigationLink(value: node.id) {
+                                    iOSSlackNodeRow(node)
                                 }
-                                .tint(.orange)
+                                .buttonStyle(SlackQuietButtonStyle())
+                                .contextMenu {
+                                    nodeContextActions(for: node)
+                                }
                             }
                         }
-                        .swipeActions(edge: .trailing, allowsFullSwipe: false) {
-                            Button(role: .destructive) {
-                                deletingNode = node
-                            } label: {
-                                Label("common.delete", systemImage: "trash")
-                            }
-                            Button {
-                                expiringNode = node
-                            } label: {
-                                Label("nodes.field.expiry", systemImage: "clock")
-                            }
-                            .tint(.orange)
-                        }
-                        .contextMenu {
-                            nodeContextActions(for: node)
-                        }
+                        .slackCard()
                     }
                 }
-            } header: {
-                HStack {
-                    Text(String(localized: "common.section_count", defaultValue: "\(filter.title) (\(filteredNodes.count))"))
-                    Spacer()
-                    if sortOrder != .status {
-                        Text(sortOrder.title)
-                            .font(.caption2.weight(.medium))
-                            .foregroundStyle(.tertiary)
-                            .textCase(nil)
-                    }
-                }
-            } footer: {
-                if let updated = store.lastUpdatedAt {
-                    Text(
-                        String(
-                            localized: "nodes.ios_footer",
-                            defaultValue: "Updated \(updated.formatted(date: .omitted, time: .shortened)) · Swipe right to copy IP, left to manage expiry or delete"
-                        )
+                .padding(.horizontal, SlackSpacing.screenMargin)
+                .padding(.top, isSearching ? 12 : 18)
+                .padding(.bottom, 40)
+                .frame(maxWidth: .infinity, minHeight: 420, alignment: .top)
+                .background(
+                    isSearching ? SlackWater.canvas : SlackWater.sheet,
+                    in: UnevenRoundedRectangle(
+                        topLeadingRadius: isSearching ? 0 : SlackRadius.sheet,
+                        bottomLeadingRadius: 0,
+                        bottomTrailingRadius: 0,
+                        topTrailingRadius: isSearching ? 0 : SlackRadius.sheet,
+                        style: .continuous
                     )
-                }
+                )
+                .shadow(
+                    color: isSearching ? .clear : SlackWater.sheetUpwardShadow(for: colorScheme),
+                    radius: 14,
+                    y: -4
+                )
+                .padding(.top, isSearching ? 0 : -18)
             }
         }
-        .listStyle(.insetGrouped)
-        .listSectionSpacing(.compact)
-        .scrollEdgeEffectStyle(.soft, for: .all)
-        .navigationBarTitleDisplayMode(.large)
+        .background(SlackWater.canvas.ignoresSafeArea())
+        .navigationBarTitleDisplayMode(.inline)
         .navigationDestination(for: HSNode.ID.self) { nodeID in
             if let liveNode = store.nodes.first(where: { $0.id == nodeID }) {
                 NodeDetailInspector(
@@ -365,14 +476,6 @@ struct NodesView: View {
                     Label("nodes.toolbar.register_approve", systemImage: "person.badge.key")
                 }
 
-                AssistantToolbarButton(assistant: assistantController.manager) {
-                    store.presentAssistantSheet = true
-                }
-            }
-
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
-
-            ToolbarItem(placement: .topBarTrailing) {
                 Menu {
                     Picker("nodes.toolbar.sort_order", selection: $sortOrder) {
                         ForEach(NodeSortOrder.allCases) { order in
@@ -405,134 +508,185 @@ struct NodesView: View {
         }
     }
 
-    private func iOSMeshHeroCard(overview ov: HSServerOverview) -> some View {
-        let heroTint: Color = store.isProbingLatency ? .blue : (ov.healthy ? .green : .red)
-        let hasTelemetryPills = averageLatencyMs != nil || store.exitNodeCount > 0 || store.pendingRouteCount > 0 || ov.version?.displayVersion != nil
+    private var iOSCoverHeader: some View {
+        let healthy = store.overview?.healthy ?? true
+        let eyebrow = [
+            store.effectiveMagicDNSDomain ?? store.selectedProfile?.hostDisplay,
+            store.lastUpdatedAt.map { TimeDisplay.shortClock($0) }
+        ]
+        .compactMap { $0 }
+        .filter { !$0.isEmpty }
+        .joined(separator: " · ")
 
-        return VStack(alignment: .leading, spacing: 11) {
-            HStack(spacing: 13) {
-                MeshAvailabilityRing(
-                    online: store.onlineNodeCount,
-                    total: store.nodes.count,
-                    healthy: ov.healthy,
-                    size: 48,
-                    lineWidth: 5
-                )
-
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: 6) {
-                        ControlPlaneLiveDot(
-                            color: heroTint,
-                            isActive: ov.healthy || store.isLoading || store.isProbingLatency,
-                            size: 7.5
-                        )
-                        Text(
-                            store.isProbingLatency
-                                ? String(localized: "nodes.status.probing_latencies", defaultValue: "Probing node latencies…")
-                                : (ov.healthy
-                                    ? String(localized: "nodes.status.control_plane_healthy", defaultValue: "Control plane running normally")
-                                    : String(localized: "nodes.status.control_plane_unhealthy", defaultValue: "Control plane connection issue"))
-                        )
-                        .font(.subheadline.weight(.semibold))
+        return VStack(spacing: 12) {
+            // Centered Eyebrow Pill (Matches Slack Water "Today · Dec 2")
+            if !eyebrow.isEmpty {
+                HStack(spacing: 6) {
+                    Image(systemName: "network")
+                        .font(.system(size: 12.5, weight: .medium))
+                        .foregroundStyle(SlackWater.secondary)
+                    Text(eyebrow)
+                        .font(.system(size: 14, weight: .regular).monospacedDigit())
+                        .foregroundStyle(SlackWater.text)
                         .lineLimit(1)
-                    }
-
-                    Text(
-                        [
-                            ov.capabilities.generation.rawValue,
-                            ov.version?.displayVersion,
-                            store.effectiveMagicDNSDomain
-                        ]
-                        .compactMap { $0 }
-                        .filter { !$0.isEmpty }
-                        .joined(separator: " · ")
-                    )
-                    .font(.caption.monospaced())
-                    .foregroundStyle(.secondary)
-                    .lineLimit(1)
                 }
+                .padding(.top, 4)
+            }
 
-                Spacer(minLength: 4)
+            // Giant Neutral Figure + 42pt Blue-Tint Circle + Two-Line Live State
+            HStack(alignment: .center, spacing: 14) {
+                HStack(alignment: .firstTextBaseline, spacing: 3) {
+                    Text("\(store.onlineNodeCount)")
+                        .font(SlackType.figure)
+                        .tracking(-1.5)
+                        .foregroundStyle(SlackWater.ink)
+                        .contentTransition(.numericText())
+                    Text("/\(store.nodes.count)")
+                        .font(.system(size: 22, weight: .regular).monospacedDigit())
+                        .foregroundStyle(SlackWater.secondary)
+                        .contentTransition(.numericText())
+                }
 
                 Button {
                     AppleHaptics.light()
                     Task { await store.probeLatencies() }
                 } label: {
-                    Image(systemName: "waveform.path.ecg")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(Color.accentColor)
-                        .symbolEffect(.variableColor.iterative, isActive: store.isProbingLatency)
-                        .frame(width: 36, height: 36)
-                        .glassEffect(.regular.tint(.accentColor.opacity(0.14)).interactive(), in: .circle)
+                    SlackStatusCircle(
+                        systemImage: store.isProbingLatency
+                            ? "waveform.path.ecg"
+                            : (healthy ? "arrow.up" : "exclamationmark"),
+                        iconColor: healthy ? SlackWater.blue : SlackWater.nowRed,
+                        fillColor: healthy ? SlackWater.blueTint : SlackWater.lowRed.opacity(0.15),
+                        size: 42
+                    )
+                    .symbolEffect(.variableColor.iterative, isActive: store.isProbingLatency)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SlackQuietButtonStyle())
                 .disabled(store.isProbingLatency || store.nodes.isEmpty)
                 .accessibilityLabel("menu.probe_latency")
-            }
 
-            if hasTelemetryPills {
-                ScrollView(.horizontal, showsIndicators: false) {
-                    HStack(spacing: 7) {
-                        if let avg = averageLatencyMs {
-                            let formatted = avg < 10 ? String(format: "%.1f ms", avg) : String(format: "%.0f ms", avg)
-                            BadgePill(
-                                text: formatted,
-                                tone: avg < 45 ? .success : (avg < 120 ? .accent : .warning),
-                                icon: "waveform.path.ecg",
-                                monospaced: true
-                            )
-                        }
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(
+                        store.isProbingLatency
+                            ? String(localized: "nodes.status.probing_latencies", defaultValue: "Probing latencies…")
+                            : (healthy
+                                ? String(localized: "nodes.status.control_plane_healthy", defaultValue: "Control plane healthy")
+                                : String(localized: "nodes.status.control_plane_unhealthy", defaultValue: "Connection issue"))
+                    )
+                    .font(.system(size: 17.5, weight: .semibold))
+                    .foregroundStyle(SlackWater.ink)
+                    .lineLimit(1)
 
-                        if store.exitNodeCount > 0 {
-                            BadgePill(
-                                text: String(localized: "nodes.kpi.exit_count", defaultValue: "\(store.exitNodeCount) exit nodes"),
-                                tone: .accent,
-                                icon: "globe"
-                            )
-                        }
-
-                        if store.pendingRouteCount > 0 {
-                            Button {
-                                AppleHaptics.selection()
-                                toggleFilter(.pending)
-                            } label: {
-                                BadgePill(
-                                    text: String(localized: "nodes.badge.pending_count", defaultValue: "\(store.pendingRouteCount) pending"),
-                                    tone: .warning,
-                                    icon: "exclamationmark.circle.fill"
-                                )
-                            }
-                            .buttonStyle(.plain)
-                        }
-                    }
+                    Text(
+                        [
+                            store.overview?.capabilities.generation.rawValue,
+                            store.overview?.version?.displayVersion
+                        ]
+                        .compactMap { $0 }
+                        .filter { !$0.isEmpty }
+                        .joined(separator: " · ")
+                    )
+                    .font(SlackType.meta.monospacedDigit())
+                    .foregroundStyle(SlackWater.secondary)
+                    .lineLimit(1)
                 }
-            }
 
-            if store.isProbingLatency || store.isLoading {
-                InlineActivityBar()
+                Spacer(minLength: 0)
             }
+            .padding(.horizontal, 18)
+
+            SlackHairline()
+                .padding(.horizontal, 26)
         }
-        .padding(.horizontal, 15)
-        .padding(.vertical, 13)
-        .tailMeshCard(cornerRadius: AppleRadius.hero, tint: ov.healthy ? nil : .red)
+        .padding(.top, 6)
     }
 
-    private func iOSNativeNodeRow(_ node: HSNode) -> some View {
+    private var iOSFourPartTelemetryStrip: some View {
+        HStack(spacing: 0) {
+            // 1. Online Ratio
+            stripCell(
+                icon: "checkmark.circle",
+                iconColor: SlackWater.healthyGreen,
+                value: onlinePercentText
+            )
+
+            SlackVerticalRule()
+
+            // 2. Average Latency (Tap to Probe)
+            Button {
+                AppleHaptics.light()
+                Task { await store.probeLatencies() }
+            } label: {
+                stripCell(
+                    icon: "waveform.path.ecg",
+                    iconColor: SlackWater.windViolet,
+                    value: averageLatencyShortText
+                )
+            }
+            .buttonStyle(SlackQuietButtonStyle())
+            .disabled(store.isProbingLatency || store.nodes.isEmpty)
+
+            SlackVerticalRule()
+
+            // 3. Exit Nodes
+            stripCell(
+                icon: "globe",
+                iconColor: SlackWater.ink,
+                value: "\(store.exitNodeCount)"
+            )
+
+            SlackVerticalRule()
+
+            // 4. Pending Routes (Tap to Filter Pending)
+            Button {
+                if store.pendingRouteCount > 0 {
+                    AppleHaptics.selection()
+                    toggleFilter(.pending)
+                }
+            } label: {
+                stripCell(
+                    icon: "point.3.connected.trianglepath.dotted",
+                    iconColor: store.pendingRouteCount > 0 ? SlackWater.nowRed : SlackWater.secondary,
+                    value: "\(store.pendingRouteCount)"
+                )
+            }
+            .buttonStyle(SlackQuietButtonStyle())
+        }
+        .padding(.horizontal, 12)
+        .padding(.vertical, 10)
+    }
+
+    private func stripCell(icon: String, iconColor: Color, value: String) -> some View {
+        HStack(spacing: 5) {
+            Image(systemName: icon)
+                .font(.system(size: 13.5, weight: .medium))
+                .foregroundStyle(iconColor)
+            Text(value)
+                .font(.system(size: 15, weight: .medium).monospacedDigit())
+                .foregroundStyle(SlackWater.ink)
+                .lineLimit(1)
+                .minimumScaleFactor(0.82)
+                .contentTransition(.numericText())
+        }
+        .frame(maxWidth: .infinity, minHeight: 30)
+    }
+
+    private func iOSSlackNodeRow(_ node: HSNode) -> some View {
         let isOffline = !node.online && !node.isExpired()
 
-        return HStack(spacing: 11) {
+        return HStack(spacing: 12) {
             ZStack(alignment: .bottomTrailing) {
                 NodeIconAvatar(
                     node: node,
                     assignment: store.nodeIconAssignment(for: node),
-                    size: 38
+                    size: 36
                 )
-                .opacity(isOffline ? 0.68 : 1.0)
+                .opacity(isOffline ? 0.52 : 1.0)
 
                 NodeStatusDot(
                     status: node.status(),
-                    size: 9.5,
-                    ringColor: AppleSurface.cardBackground
+                    size: 9,
+                    ringColor: SlackWater.surface
                 )
                 .offset(x: 2, y: 2)
             }
@@ -540,8 +694,8 @@ struct NodesView: View {
             VStack(alignment: .leading, spacing: 3) {
                 HStack(spacing: 5) {
                     Text(node.displayName)
-                        .font(.callout.weight(.semibold))
-                        .foregroundStyle(isOffline ? .secondary : .primary)
+                        .font(.system(size: 15.5, weight: isOffline ? .regular : .semibold))
+                        .foregroundStyle(isOffline ? SlackWater.secondary : SlackWater.ink)
                         .lineLimit(1)
                         .layoutPriority(1)
 
@@ -558,8 +712,8 @@ struct NodesView: View {
                 }
 
                 Text(iOSSubtitle(for: node))
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 12.5, weight: .regular))
+                    .foregroundStyle(isOffline ? SlackWater.tertiary : SlackWater.secondary)
                     .lineLimit(1)
             }
             .layoutPriority(1)
@@ -569,45 +723,55 @@ struct NodesView: View {
             VStack(alignment: .trailing, spacing: 3) {
                 if let ip = node.ipv4 {
                     Text(ip)
-                        .font(.footnote.monospaced().monospacedDigit())
-                        .foregroundStyle(isOffline ? .secondary : .primary)
+                        .font(.system(size: 13.5, weight: isOffline ? .regular : .medium, design: .monospaced).monospacedDigit())
+                        .foregroundStyle(isOffline ? SlackWater.tertiary : SlackWater.ink)
                         .lineLimit(1)
                         .fixedSize()
                 }
                 iOSStatusCaption(for: node)
                     .fixedSize()
             }
+
+            Image(systemName: "chevron.right")
+                .font(.system(size: 11, weight: .semibold))
+                .foregroundStyle(SlackWater.tertiary)
         }
-        .padding(.vertical, 4)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .contentShape(Rectangle())
     }
 
     @ViewBuilder
     private func iOSStatusCaption(for node: HSNode) -> some View {
         if node.isExpired() {
-            Text("common.expired")
-                .font(.caption.weight(.semibold))
-                .foregroundStyle(.red)
+            HStack(spacing: 4) {
+                SlackTriangleMarker(direction: .down, color: SlackWater.nowRed, size: 7.5)
+                Text("common.expired")
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(SlackWater.nowRed)
+            }
         } else if node.online {
             if let ip = node.ipv4, case .measured(let ms) = store.latencies[ip] {
                 let formatted = ms < 10 ? String(format: "%.1f ms", ms) : String(format: "%.0f ms", ms)
-                let color: Color = ms < 45 ? .green : (ms < 120 ? Color.accentColor : .orange)
+                let markerColor: Color = ms < 45 ? SlackWater.healthyGreen : (ms < 120 ? SlackWater.highBlue : SlackWater.lowRed)
                 HStack(spacing: 4) {
-                    Circle()
-                        .fill(color)
-                        .frame(width: 5.5, height: 5.5)
+                    SlackTriangleMarker(direction: ms < 120 ? .up : .down, color: markerColor, size: 7)
                     Text(formatted)
-                        .font(.caption.monospacedDigit().weight(.semibold))
-                        .foregroundStyle(color)
+                        .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                        .foregroundStyle(SlackWater.text)
                 }
             } else {
-                Text("common.online")
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.green)
+                HStack(spacing: 4) {
+                    SlackTriangleMarker(direction: .up, color: SlackWater.highBlue, size: 7)
+                    Text("common.online")
+                        .font(.system(size: 12, weight: .medium))
+                        .foregroundStyle(SlackWater.secondary)
+                }
             }
         } else {
             Text(TimeDisplay.relative(node.lastSeen))
-                .font(.caption)
-                .foregroundStyle(.tertiary)
+                .font(.system(size: 12, weight: .regular))
+                .foregroundStyle(SlackWater.tertiary)
         }
     }
 
@@ -622,25 +786,39 @@ struct NodesView: View {
     }
     #endif
 
-    // MARK: - macOS 26 Tahoe Native Workspace (Airy Glass Filter Strip + Full-Bleed Table + Inspector)
+    // MARK: - macOS Slack Water Instrument Workspace
 
     #if os(macOS)
     private var macOSContent: some View {
         VStack(spacing: 0) {
-            // Airy macOS 26 Tahoe Liquid Glass filter & live telemetry strip
             VStack(spacing: 0) {
-                HStack(spacing: 12) {
-                    GlassFilterRail(spacing: 7) {
-                        ForEach(NodeFilter.allCases) { item in
-                            let itemCount = count(for: item)
-                            if item == .all || item == .online || item == .offline || itemCount > 0 || filter == item {
-                                AppleFilterChip(
-                                    title: item.shortChipTitle,
-                                    count: itemCount,
-                                    dotColor: item.dotColor,
-                                    isSelected: filter == item
-                                ) {
-                                    toggleFilter(item)
+                HStack(spacing: 14) {
+                    // Compact Live Figure + Direction Circle
+                    HStack(spacing: 9) {
+                        HStack(alignment: .firstTextBaseline, spacing: 2) {
+                            Text("\(store.onlineNodeCount)")
+                                .font(.system(size: 26, weight: .medium).monospacedDigit())
+                                .foregroundStyle(SlackWater.ink)
+                                .contentTransition(.numericText())
+                            Text("/\(store.nodes.count)")
+                                .font(.system(size: 14, weight: .regular).monospacedDigit())
+                                .foregroundStyle(SlackWater.secondary)
+                        }
+
+                        SlackVerticalRule(height: 18)
+
+                        SlackFilterRail(spacing: 6) {
+                            ForEach(NodeFilter.allCases) { item in
+                                let itemCount = count(for: item)
+                                if item == .all || item == .online || item == .offline || itemCount > 0 || filter == item {
+                                    SlackFilterChip(
+                                        title: item.shortChipTitle,
+                                        count: itemCount,
+                                        dotColor: item.dotColor,
+                                        isSelected: filter == item
+                                    ) {
+                                        toggleFilter(item)
+                                    }
                                 }
                             }
                         }
@@ -653,7 +831,7 @@ struct NodesView: View {
                             let formatted = avg < 10 ? String(format: "%.1f ms", avg) : String(format: "%.0f ms", avg)
                             BadgePill(
                                 text: formatted,
-                                tone: avg < 45 ? .success : (avg < 120 ? .accent : .warning),
+                                tone: avg < 45 ? .success : (avg < 120 ? .accent : .danger),
                                 icon: "waveform.path.ecg",
                                 monospaced: true
                             )
@@ -667,24 +845,18 @@ struct NodesView: View {
                             )
                         }
 
-                        HStack(spacing: 7) {
-                            MeshAvailabilityBar(
-                                online: store.onlineNodeCount,
-                                total: store.nodes.count,
-                                healthy: store.overview?.healthy ?? true,
-                                height: 5
-                            )
-                            .frame(width: 44)
-
-                            Text(String(localized: "menubar.online_ratio", defaultValue: "\(store.onlineNodeCount)/\(store.nodes.count) online"))
-                                .font(.caption.monospacedDigit().weight(.medium))
-                                .foregroundStyle(.secondary)
-                                .contentTransition(.numericText())
-                        }
+                        MeshAvailabilityBar(
+                            online: store.onlineNodeCount,
+                            total: store.nodes.count,
+                            healthy: store.overview?.healthy ?? true,
+                            height: 4.5
+                        )
+                        .frame(width: 52)
                     }
                 }
                 .padding(.horizontal, 16)
-                .padding(.vertical, 9)
+                .padding(.vertical, 10)
+                .background(SlackWater.canvas)
 
                 if store.isLoading || store.isProbingLatency {
                     InlineActivityBar()
@@ -693,8 +865,7 @@ struct NodesView: View {
                 }
             }
 
-            Divider()
-                .opacity(0.6)
+            SlackHairline()
 
             if filteredNodes.isEmpty {
                 ContentUnavailableView(
@@ -709,6 +880,7 @@ struct NodesView: View {
                     )
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(SlackWater.canvas)
             } else {
                 Table(filteredNodes, selection: $selectedNodeID) {
                     TableColumn("nodes.col.node") { node in
@@ -720,11 +892,11 @@ struct NodesView: View {
                                     assignment: store.nodeIconAssignment(for: node),
                                     size: 32
                                 )
-                                .opacity(isOffline ? 0.68 : 1.0)
+                                .opacity(isOffline ? 0.55 : 1.0)
                                 NodeStatusDot(
                                     status: node.status(),
                                     size: 8.5,
-                                    ringColor: AppleSurface.cardBackground
+                                    ringColor: SlackWater.surface
                                 )
                                 .offset(x: 2, y: 2)
                             }
@@ -732,8 +904,8 @@ struct NodesView: View {
                             VStack(alignment: .leading, spacing: 2.5) {
                                 HStack(spacing: 6) {
                                     Text(node.displayName)
-                                        .font(.body.weight(.semibold))
-                                        .foregroundStyle(isOffline ? .secondary : .primary)
+                                        .font(.system(size: 14.5, weight: isOffline ? .regular : .semibold))
+                                        .foregroundStyle(isOffline ? SlackWater.secondary : SlackWater.ink)
                                         .lineLimit(1)
                                     if node.isExitNode {
                                         BadgePill(text: String(localized: "common.exit", defaultValue: "Exit"), tone: .accent, icon: "globe")
@@ -753,8 +925,8 @@ struct NodesView: View {
                                         Text("· v\(ver)")
                                     }
                                 }
-                                .font(.caption2.monospaced())
-                                .foregroundStyle(.secondary)
+                                .font(SlackType.monoMicro)
+                                .foregroundStyle(SlackWater.secondary)
                             }
                         }
                         .padding(.vertical, 4)
@@ -767,7 +939,7 @@ struct NodesView: View {
                                 store.copyToClipboard(ip, label: ip)
                             }
                         } else {
-                            Text("—").foregroundStyle(.tertiary)
+                            Text("—").foregroundStyle(SlackWater.tertiary)
                         }
                     }
                     .width(min: 124, ideal: 142)
@@ -785,7 +957,7 @@ struct NodesView: View {
                     TableColumn("nodes.col.user") { node in
                         Text(node.userLabel)
                             .font(.callout)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(SlackWater.secondary)
                             .lineLimit(1)
                     }
                     .width(min: 70, ideal: 95)
@@ -796,9 +968,14 @@ struct NodesView: View {
                     .width(min: 130, ideal: 185)
 
                     TableColumn("nodes.col.status") { node in
-                        Text(node.online ? String(localized: "common.online", defaultValue: "Online") : TimeDisplay.relative(node.lastSeen))
-                            .font(.caption.weight(node.online ? .medium : .regular))
-                            .foregroundStyle(node.online ? .green : .secondary)
+                        HStack(spacing: 4) {
+                            if node.online {
+                                SlackTriangleMarker(direction: .up, color: SlackWater.highBlue, size: 7)
+                            }
+                            Text(node.online ? String(localized: "common.online", defaultValue: "Online") : TimeDisplay.relative(node.lastSeen))
+                                .font(.caption.weight(node.online ? .medium : .regular))
+                                .foregroundStyle(node.online ? SlackWater.ink : SlackWater.tertiary)
+                        }
                     }
                     .width(min: 76, ideal: 96)
 
@@ -807,7 +984,7 @@ struct NodesView: View {
                             Button("nav.tab.routes") { routingNode = node }
                                 .buttonStyle(.bordered)
                                 .controlSize(.small)
-                                .tint(node.pendingRoutes.isEmpty ? nil : .orange)
+                                .tint(node.pendingRoutes.isEmpty ? SlackWater.blue : SlackWater.sunAmber)
                                 .disabled(!node.hasAnyRoutes)
 
                             Menu {
@@ -838,8 +1015,7 @@ struct NodesView: View {
                 }
             }
 
-            Divider()
-                .opacity(0.5)
+            SlackHairline()
 
             HStack {
                 Text(
@@ -858,10 +1034,10 @@ struct NodesView: View {
                 }
             }
             .font(.caption.monospacedDigit())
-            .foregroundStyle(.secondary)
+            .foregroundStyle(SlackWater.secondary)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
-            .background(.ultraThinMaterial)
+            .background(SlackWater.tabBar)
         }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
@@ -949,7 +1125,7 @@ struct NodesView: View {
         if !node.hasAnyRoutes {
             Text("common.none")
                 .font(.caption)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(SlackWater.tertiary)
         } else {
             HStack(spacing: 4) {
                 ForEach(node.approvedRoutes.prefix(2), id: \.self) { route in

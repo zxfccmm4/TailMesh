@@ -7,7 +7,6 @@ struct MacMenuBarView: View {
     @Environment(AppStore.self) private var store
     @Environment(BiometricLockManager.self) private var lockManager
     @Environment(\.openWindow) private var openWindow
-    @Environment(\.colorScheme) private var colorScheme
 
     @State private var searchText = ""
     @State private var onlineOnly = true
@@ -35,53 +34,56 @@ struct MacMenuBarView: View {
         VStack(spacing: 0) {
             if lockManager.isLocked {
                 VStack(spacing: 14) {
-                    Image(systemName: lockManager.biometrySymbol)
-                        .font(.system(size: 32, weight: .medium))
-                        .foregroundStyle(.tint)
-                        .frame(width: 60, height: 60)
-                        .background(Color.accentColor.opacity(0.12), in: Circle())
+                    SlackStatusCircle(
+                        systemImage: lockManager.biometrySymbol,
+                        iconColor: SlackWater.blue,
+                        fillColor: SlackWater.blueTint,
+                        size: 54
+                    )
                     Text("security.locked.title")
                         .font(.headline)
+                        .foregroundStyle(SlackWater.ink)
                     Button(String(localized: "security.unlock_with", defaultValue: "Unlock with \(lockManager.biometryLabel)")) {
                         Task { await lockManager.unlock() }
                     }
-                    .buttonStyle(.glassProminent)
-                    .controlSize(.small)
+                    .buttonStyle(SlackPrimaryButtonStyle(compact: true))
                 }
                 .padding(28)
+                .frame(maxWidth: .infinity)
+                .background(SlackWater.canvas)
             } else {
+                // Signature Deep Navy Menu Bar Header
                 headerSection
+
                 if store.isLoading || store.isProbingLatency {
-                    InlineActivityBar()
-                        .padding(.horizontal, 14)
-                        .padding(.bottom, 6)
+                    InlineActivityBar(tint: SlackWater.blue)
                 }
-                Divider()
-                    .opacity(0.55)
 
                 if store.profiles.isEmpty {
                     VStack(spacing: 12) {
-                        SettingsIconBadge(systemImage: "server.rack", tint: .blue, size: 40)
+                        SlackStatusCircle(systemImage: "server.rack", iconColor: SlackWater.blue, fillColor: SlackWater.blueTint, size: 44)
                         Text("menubar.no_server")
                             .font(.subheadline.weight(.semibold))
+                            .foregroundStyle(SlackWater.ink)
                         Button("menubar.open_main_to_configure") {
                             openMainAppWindow()
                         }
-                        .buttonStyle(.glassProminent)
-                        .controlSize(.small)
+                        .buttonStyle(SlackPrimaryButtonStyle(compact: true))
                     }
                     .padding(26)
+                    .frame(maxWidth: .infinity)
+                    .background(SlackWater.canvas)
                 } else {
-                    if store.pendingRouteCount > 0 {
-                        pendingRoutesBanner
-                            .padding(.horizontal, 12)
-                            .padding(.top, 10)
-                    }
+                    VStack(spacing: 0) {
+                        if store.pendingRouteCount > 0 {
+                            pendingRoutesBanner
+                                .padding(.horizontal, 12)
+                                .padding(.top, 10)
+                        }
 
-                    filterRow
+                        filterRow
 
-                    ScrollView {
-                        LazyVStack(spacing: 5) {
+                        ScrollView {
                             if visibleNodes.isEmpty {
                                 Text(
                                     onlineOnly
@@ -89,32 +91,36 @@ struct MacMenuBarView: View {
                                         : String(localized: "nodes.empty.no_match_title", defaultValue: "No Matching Nodes")
                                 )
                                 .font(.caption)
-                                .foregroundStyle(.secondary)
+                                .foregroundStyle(SlackWater.secondary)
                                 .padding(.vertical, 26)
+                                .frame(maxWidth: .infinity)
                             } else {
-                                ForEach(visibleNodes) { node in
-                                    menuBarNodeRow(node)
+                                LazyVStack(spacing: 0) {
+                                    ForEach(Array(visibleNodes.enumerated()), id: \.element.id) { idx, node in
+                                        if idx > 0 { SlackHairline(leadingInset: 46) }
+                                        menuBarNodeRow(node)
+                                    }
                                 }
+                                .slackCard(cornerRadius: 14)
+                                .padding(.horizontal, 12)
+                                .padding(.vertical, 6)
                             }
                         }
-                        .padding(.horizontal, 12)
-                        .padding(.vertical, 6)
+                        .frame(maxHeight: 332)
                     }
-                    .scrollEdgeEffectStyle(.soft, for: .all)
-                    .frame(maxHeight: 332)
+                    .background(SlackWater.canvas)
                 }
 
-                Divider()
-                    .opacity(0.55)
+                SlackHairline()
                 footerActions
             }
         }
-        .frame(width: 388)
+        .frame(width: 392)
         .animation(AppleMotion.snappy, value: store.pendingRouteCount)
     }
 
     private var headerSection: some View {
-        let serverTint = (store.selectedProfile?.badgeColor ?? .blue).swiftUIColor
+        let healthy = store.overview?.healthy == true
         return HStack(spacing: 10) {
             Menu {
                 ForEach(store.profiles) { profile in
@@ -130,30 +136,28 @@ struct MacMenuBarView: View {
                     }
                 }
             } label: {
-                HStack(spacing: 8) {
-                    SettingsIconBadge(systemImage: "server.rack", tint: serverTint, size: 28)
-                    VStack(alignment: .leading, spacing: 1) {
+                HStack(spacing: 9) {
+                    ControlPlaneLiveDot(
+                        color: healthy ? SlackWater.navyGlyph : SlackWater.sunAmber,
+                        isActive: healthy,
+                        size: 7.5
+                    )
+                    VStack(alignment: .leading, spacing: 1.5) {
                         HStack(spacing: 5) {
                             Text(store.selectedProfile?.name ?? "TailMesh")
-                                .font(.subheadline.weight(.semibold))
+                                .font(.system(size: 14, weight: .semibold))
+                                .foregroundStyle(.white)
                                 .lineLimit(1)
                             if store.profiles.count > 1 {
                                 Image(systemName: "chevron.down")
                                     .font(.caption2.weight(.semibold))
-                                    .foregroundStyle(.secondary)
+                                    .foregroundStyle(SlackWater.navySubtext)
                             }
                         }
-                        HStack(spacing: 5) {
-                            ControlPlaneLiveDot(
-                                color: store.overview?.healthy == true ? .green : .orange,
-                                isActive: store.overview?.healthy == true,
-                                size: 6.5
-                            )
-                            Text(String(localized: "menubar.online_ratio", defaultValue: "\(store.onlineNodeCount)/\(store.nodes.count) online"))
-                                .font(.caption2.monospacedDigit())
-                                .foregroundStyle(.secondary)
-                                .contentTransition(.numericText())
-                        }
+                        Text(String(localized: "menubar.online_ratio", defaultValue: "\(store.onlineNodeCount)/\(store.nodes.count) online"))
+                            .font(.system(size: 11.5, weight: .medium).monospacedDigit())
+                            .foregroundStyle(SlackWater.navySubtext)
+                            .contentTransition(.numericText())
                     }
                 }
             }
@@ -165,38 +169,39 @@ struct MacMenuBarView: View {
                 Task { await store.refreshAll(silent: true) }
             } label: {
                 Image(systemName: "arrow.clockwise")
-                    .font(.caption.weight(.semibold))
+                    .font(.system(size: 12, weight: .semibold))
+                    .foregroundStyle(SlackWater.navyGlyph)
                     .symbolEffect(.rotate, value: store.isLoading)
-                    .frame(width: 26, height: 26)
-                    .glassEffect(.regular.interactive(), in: .circle)
+                    .frame(width: 28, height: 28)
+                    .background(Color.white.opacity(0.11), in: RoundedRectangle(cornerRadius: SlackRadius.button, style: .continuous))
             }
             .buttonStyle(.plain)
             .disabled(store.isLoading)
             .help("menubar.refresh_help")
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 11)
+        .padding(.vertical, 12)
+        .background(SlackWater.navyPanelGradient)
     }
 
     private var pendingRoutesBanner: some View {
         HStack(spacing: 8) {
             Image(systemName: "exclamationmark.triangle.fill")
                 .font(.caption.weight(.semibold))
-                .foregroundStyle(.orange)
+                .foregroundStyle(SlackWater.sunAmber)
             Text(String(localized: "menubar.pending_routes_banner", defaultValue: "\(store.pendingRouteCount) pending routes"))
                 .font(.caption.weight(.semibold))
+                .foregroundStyle(SlackWater.ink)
             Spacer()
             Button("menubar.approve_all") {
                 Task { await store.approveAllPendingRoutes() }
             }
-            .buttonStyle(.glassProminent)
-            .tint(.orange)
-            .controlSize(.mini)
+            .buttonStyle(SlackPrimaryButtonStyle(compact: true))
             .disabled(store.isMutating)
         }
         .padding(.horizontal, 11)
         .padding(.vertical, 8)
-        .tailMeshCard(cornerRadius: 12, tint: .orange)
+        .slackBanner()
     }
 
     private var filterRow: some View {
@@ -204,7 +209,7 @@ struct MacMenuBarView: View {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(SlackWater.secondary)
                 TextField("menubar.search_placeholder", text: $searchText)
                     .textFieldStyle(.plain)
                     .font(.caption)
@@ -212,18 +217,23 @@ struct MacMenuBarView: View {
                     Button { searchText = "" } label: {
                         Image(systemName: "xmark.circle.fill")
                             .font(.caption)
-                            .foregroundStyle(.tertiary)
+                            .foregroundStyle(SlackWater.tertiary)
                     }
                     .buttonStyle(.plain)
                 }
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 6)
-            .background(AppleSurface.subtleFill, in: Capsule())
+            .background(SlackWater.surface, in: RoundedRectangle(cornerRadius: SlackRadius.control, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: SlackRadius.control, style: .continuous)
+                    .strokeBorder(SlackWater.hairline, lineWidth: 0.5)
+            )
 
             Toggle("menubar.online_only", isOn: $onlineOnly)
                 .toggleStyle(.checkbox)
                 .font(.caption)
+                .tint(SlackWater.blue)
         }
         .padding(.horizontal, 12)
         .padding(.top, 9)
@@ -233,7 +243,6 @@ struct MacMenuBarView: View {
     private func menuBarNodeRow(_ node: HSNode) -> some View {
         let isHovered = hoveredNodeID == node.id
         let isCopied = copiedNodeKey == node.id
-        let shape = RoundedRectangle(cornerRadius: 12, style: .continuous)
 
         return HStack(spacing: 9) {
             ZStack(alignment: .bottomTrailing) {
@@ -242,15 +251,16 @@ struct MacMenuBarView: View {
                     assignment: store.nodeIconAssignment(for: node),
                     size: 28
                 )
-                .opacity(node.online ? 1.0 : 0.65)
-                NodeStatusDot(status: node.status(), size: 7.5, ringColor: AppleSurface.cardBackground)
+                .opacity(node.online ? 1.0 : 0.55)
+                NodeStatusDot(status: node.status(), size: 7.5, ringColor: SlackWater.surface)
                     .offset(x: 2, y: 2)
             }
 
             VStack(alignment: .leading, spacing: 1.5) {
                 HStack(spacing: 5) {
                     Text(node.displayName)
-                        .font(.callout.weight(.semibold))
+                        .font(.system(size: 13.5, weight: node.online ? .semibold : .regular))
+                        .foregroundStyle(node.online ? SlackWater.ink : SlackWater.secondary)
                         .lineLimit(1)
                     if node.isExitNode {
                         BadgePill(text: String(localized: "common.exit", defaultValue: "Exit"), tone: .accent)
@@ -258,8 +268,8 @@ struct MacMenuBarView: View {
                 }
                 if let ip = node.ipv4 {
                     Text(ip)
-                        .font(.caption2.monospaced())
-                        .foregroundStyle(.secondary)
+                        .font(SlackType.monoMicro)
+                        .foregroundStyle(SlackWater.secondary)
                 }
             }
 
@@ -282,13 +292,16 @@ struct MacMenuBarView: View {
                     }
                 } label: {
                     Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
-                        .font(.caption)
-                        .foregroundStyle(isCopied ? .green : .primary)
+                        .font(.system(size: 11, weight: .semibold))
+                        .foregroundStyle(isCopied ? SlackWater.healthyGreen : SlackWater.blue)
                         .contentTransition(.symbolEffect(.replace))
+                        .frame(width: 24, height: 24)
+                        .background(
+                            isCopied ? SlackWater.windChip.opacity(0.55) : SlackWater.blueTint,
+                            in: RoundedRectangle(cornerRadius: SlackRadius.chip, style: .continuous)
+                        )
                 }
-                .buttonStyle(.glass)
-                .controlSize(.mini)
-                .tint(isCopied ? .green : nil)
+                .buttonStyle(.plain)
                 .help(String(localized: "common.copy_item", defaultValue: "Copy \(ip)"))
             }
 
@@ -298,23 +311,15 @@ struct MacMenuBarView: View {
                 } label: {
                     Image(systemName: "globe")
                         .font(.caption)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(SlackWater.secondary)
                 }
                 .buttonStyle(.borderless)
                 .help(String(localized: "menubar.copy_magicdns_help", defaultValue: "Copy MagicDNS: \(fqdn)"))
             }
         }
-        .padding(.horizontal, 9)
-        .padding(.vertical, 7)
-        .background {
-            shape.fill(Color.primary.opacity(isHovered ? (colorScheme == .dark ? 0.10 : 0.065) : (colorScheme == .dark ? 0.04 : 0.025)))
-        }
-        .overlay {
-            shape.strokeBorder(
-                Color.primary.opacity(isHovered ? 0.12 : 0.04),
-                lineWidth: 0.6
-            )
-        }
+        .padding(.horizontal, 10)
+        .padding(.vertical, 8)
+        .background(isHovered ? SlackWater.blueTint.opacity(0.35) : Color.clear)
         .onHover { hovering in
             withAnimation(AppleMotion.snappy) {
                 hoveredNodeID = hovering ? node.id : (hoveredNodeID == node.id ? nil : hoveredNodeID)
@@ -328,10 +333,8 @@ struct MacMenuBarView: View {
                 Task { await store.probeLatencies() }
             } label: {
                 Label("menubar.probe_latency", systemImage: "waveform.path.ecg")
-                    .font(.caption)
             }
-            .buttonStyle(.glass)
-            .controlSize(.small)
+            .buttonStyle(SlackSecondaryButtonStyle(compact: true))
             .disabled(store.isProbingLatency || store.nodes.isEmpty)
 
             Button {
@@ -339,10 +342,8 @@ struct MacMenuBarView: View {
                 openMainAppWindow()
             } label: {
                 Label("menubar.approve", systemImage: "person.badge.key")
-                    .font(.caption)
             }
-            .buttonStyle(.glass)
-            .controlSize(.small)
+            .buttonStyle(SlackSecondaryButtonStyle(compact: true))
             .disabled(store.selectedProfile == nil)
 
             Spacer()
@@ -350,11 +351,11 @@ struct MacMenuBarView: View {
             Button("menubar.open_main_window") {
                 openMainAppWindow()
             }
-            .buttonStyle(.glassProminent)
-            .controlSize(.small)
+            .buttonStyle(SlackPrimaryButtonStyle(compact: true))
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 10)
+        .background(SlackWater.tabBar)
     }
 
     private func openMainAppWindow() {

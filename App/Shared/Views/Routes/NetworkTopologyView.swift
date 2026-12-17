@@ -47,7 +47,7 @@ private struct TopologyDestination: Identifiable, Equatable {
     let routeEntries: [HSRouteEntry]
 }
 
-// MARK: - Calm Static Inline Route Topology Preview Card (Zero Background CPU)
+// MARK: - Slack Water Marine Route Topology Chart Card
 
 struct RouteTopologyCard: View {
     private enum ZoomSource: Hashable {
@@ -74,47 +74,44 @@ struct RouteTopologyCard: View {
             // Header Strip
             HStack(spacing: 8) {
                 HStack(spacing: 7) {
-                    ControlPlaneLiveDot(
-                        color: store.overview?.healthy == false ? Color.red : Color.green,
-                        isActive: store.overview?.healthy != false,
-                        size: 7.5
+                    SlackNowDot(
+                        coreSize: 7.5,
+                        ringWidth: 1.5,
+                        color: store.overview?.healthy == false ? SlackWater.nowRed : SlackWater.healthyGreen
                     )
                     Text("routes.topology.card_title")
-                        .font(.subheadline.weight(.semibold))
+                        .font(.system(size: 15, weight: .semibold))
+                        .foregroundStyle(SlackWater.ink)
                         .lineLimit(1)
                 }
 
                 Spacer(minLength: 6)
 
-                Picker("common.view", selection: $scope) {
-                    ForEach(TopologyScope.allCases) { item in
-                        Text(item.shortTitle).tag(item)
-                    }
-                }
-                .pickerStyle(.segmented)
-                .frame(maxWidth: 162)
-                .controlSize(.mini)
+                SlackSegmentedControl(
+                    items: TopologyScope.allCases,
+                    selection: $scope,
+                    title: \.shortTitle
+                )
+                .frame(maxWidth: 184)
 
                 Button {
                     AppleHaptics.light()
                     showFullScreen = true
                 } label: {
                     Image(systemName: "arrow.up.left.and.arrow.down.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.primary)
-                        .frame(width: 30, height: 30)
-                        .glassEffect(.regular.interactive(), in: .circle)
+                        .font(.system(size: 12, weight: .semibold))
+                        .foregroundStyle(SlackWater.blue)
+                        .frame(width: 32, height: 32)
+                        .background(SlackWater.blueTint, in: RoundedRectangle(cornerRadius: SlackRadius.mapButton, style: .continuous))
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(SlackQuietButtonStyle())
                 .help("routes.topology.fullscreen_help")
             }
             .padding(.horizontal, 14)
-            .padding(.top, 12)
-            .padding(.bottom, 9)
+            .padding(.vertical, 11)
 
-            // Crisp Concentric Static Vector Canvas (Zero 30fps TimelineView in scrolling lists)
-            let innerRadius = AppleRadius.concentric(outer: AppleRadius.hero, inset: 10, minimum: 12)
-            let canvasShape = RoundedRectangle(cornerRadius: innerRadius, style: .continuous)
+            // Pale Sea-Blue Marine Chart Canvas
+            let canvasShape = RoundedRectangle(cornerRadius: 12, style: .continuous)
             TailnetTopologyCanvas(
                 scope: effectiveScope,
                 compact: true,
@@ -122,26 +119,21 @@ struct RouteTopologyCard: View {
                 animateFlows: false,
                 selection: $selection
             )
-            .frame(height: 280)
+            .frame(height: 274)
             .background {
-                ZStack {
-                    canvasShape.fill(AppleSurface.groupedBackground.opacity(colorScheme == .dark ? 0.65 : 0.58))
-                    RadialGradient(
+                canvasShape.fill(
+                    LinearGradient(
                         colors: [
-                            Color.accentColor.opacity(colorScheme == .dark ? 0.10 : 0.05),
-                            Color.clear
+                            SlackWater.fillTop.opacity(colorScheme == .dark ? 0.34 : 0.30),
+                            SlackWater.fillBottom.opacity(colorScheme == .dark ? 0.24 : 0.42)
                         ],
-                        center: .center,
-                        startRadius: 10,
-                        endRadius: 210
+                        startPoint: .top,
+                        endPoint: .bottom
                     )
-                }
+                )
             }
             .overlay {
-                canvasShape.strokeBorder(
-                    Color.primary.opacity(colorScheme == .dark ? 0.08 : 0.05),
-                    lineWidth: 0.6
-                )
+                canvasShape.strokeBorder(SlackWater.hairline, lineWidth: 0.5)
             }
             .clipShape(canvasShape)
             .padding(.horizontal, 10)
@@ -164,8 +156,8 @@ struct RouteTopologyCard: View {
                     .padding(.vertical, 10)
             }
         }
-        .tailMeshCard(cornerRadius: AppleRadius.hero)
-        .zoomTransitionSource(id: ZoomSource.topologyCard, in: zoomNamespace, cornerRadius: AppleRadius.hero)
+        .slackCard(cornerRadius: SlackRadius.card)
+        .zoomTransitionSource(id: ZoomSource.topologyCard, in: zoomNamespace, cornerRadius: SlackRadius.card)
         .animation(AppleMotion.smooth, value: selection)
         .animation(AppleMotion.snappy, value: scope)
         .onAppear {
@@ -190,13 +182,13 @@ struct RouteTopologyCard: View {
 
     private var topologyLegend: some View {
         HStack(spacing: 12) {
-            legendItem(color: .green, dashed: false, label: String(localized: "routes.topology.legend.forwarded", defaultValue: "Forwarded"))
-            legendItem(color: .orange, dashed: true, label: String(localized: "routes.status.pending", defaultValue: "Pending"))
-            legendItem(color: .blue, dashed: false, label: String(localized: "routes.topology.legend.online_mesh", defaultValue: "Online Mesh"))
+            legendItem(color: SlackWater.curve, dashed: false, label: String(localized: "routes.topology.legend.forwarded", defaultValue: "Forwarded"))
+            legendItem(color: SlackWater.nowRed, dashed: true, label: String(localized: "routes.status.pending", defaultValue: "Pending"))
+            legendItem(color: SlackWater.curvePast, dashed: false, label: String(localized: "routes.topology.legend.online_mesh", defaultValue: "Online Mesh"))
             Spacer()
             Text("routes.topology.tap_to_inspect")
-                .font(.caption2)
-                .foregroundStyle(.tertiary)
+                .font(.system(size: 11))
+                .foregroundStyle(SlackWater.tertiary)
                 .lineLimit(1)
         }
     }
@@ -212,20 +204,19 @@ struct RouteTopologyCard: View {
                 Capsule().fill(color).frame(width: 12, height: 2.5)
             }
             Text(label)
-                .font(.caption2)
-                .foregroundStyle(.secondary)
+                .font(.system(size: 11.5))
+                .foregroundStyle(SlackWater.secondary)
                 .lineLimit(1)
         }
     }
 }
 
-// MARK: - Full-Screen Interactive Topology Sheet (iOS 26 GlassEffectContainer HUD)
+// MARK: - Full-Screen Interactive Topology Sheet (Crisp Floating Map HUD)
 
 struct FullScreenTopologySheet: View {
     @Environment(AppStore.self) private var store
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
-    @Namespace private var glassNamespace
 
     @State private var scope: TopologyScope
     @State private var selection: TopologySelection?
@@ -249,100 +240,93 @@ struct FullScreenTopologySheet: View {
                     selection: $selection
                 )
                 .background {
-                    ZStack {
-                        AppleSurface.groupedBackground
-                        RadialGradient(
-                            colors: [
-                                Color.accentColor.opacity(colorScheme == .dark ? 0.14 : 0.06),
-                                Color.teal.opacity(colorScheme == .dark ? 0.06 : 0.03),
-                                Color.clear
-                            ],
-                            center: .center,
-                            startRadius: 20,
-                            endRadius: 420
-                        )
-                    }
+                    LinearGradient(
+                        colors: [
+                            SlackWater.canvas,
+                            SlackWater.fillTop.opacity(colorScheme == .dark ? 0.28 : 0.25),
+                            SlackWater.fillBottom.opacity(colorScheme == .dark ? 0.22 : 0.38)
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
                     .ignoresSafeArea()
                 }
 
-                // Single OS 26 GlassEffectContainer floating HUD (Apple Maps style)
-                GlassEffectContainer(spacing: 12) {
-                    VStack(spacing: 10) {
-                        if let selection {
-                            TopologySelectionBar(
-                                selection: selection,
-                                usesClearSurface: true,
-                                onClose: {
-                                    withAnimation(AppleMotion.snappy) { self.selection = nil }
-                                }
-                            )
-                            .padding(.horizontal, 14)
-                            .padding(.vertical, 11)
-                            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-                            .glassEffectID("topology-inspector", in: glassNamespace)
-                            .transition(.move(edge: .bottom).combined(with: .opacity))
-                        }
-
-                        HStack(spacing: 10) {
-                            Picker("routes.topology.mode_picker", selection: $scope) {
-                                ForEach(TopologyScope.allCases) { item in
-                                    Text(item.shortTitle).tag(item)
-                                }
+                VStack(spacing: 10) {
+                    if let selection {
+                        TopologySelectionBar(
+                            selection: selection,
+                            usesClearSurface: true,
+                            onClose: {
+                                withAnimation(AppleMotion.snappy) { self.selection = nil }
                             }
-                            .pickerStyle(.segmented)
-                            .frame(maxWidth: 210)
-                            .padding(.horizontal, 8)
-                            .padding(.vertical, 6)
-                            .glassEffect(.regular, in: .capsule)
-                            .glassEffectID("topology-scope", in: glassNamespace)
-
-                            Spacer()
-
-                            HStack(spacing: 2) {
-                                Button {
-                                    AppleHaptics.selection()
-                                    withAnimation(AppleMotion.snappy) {
-                                        zoomScale = max(0.65, zoomScale - 0.2)
-                                    }
-                                } label: {
-                                    Image(systemName: "minus")
-                                        .font(.caption.weight(.semibold))
-                                        .frame(width: 30, height: 30)
-                                }
-
-                                Button {
-                                    AppleHaptics.light()
-                                    withAnimation(AppleMotion.smooth) {
-                                        zoomScale = 1.0
-                                        panOffset = .zero
-                                    }
-                                } label: {
-                                    Text("\(Int(round(zoomScale * 100)))%")
-                                        .font(.caption.monospacedDigit().weight(.semibold))
-                                        .frame(minWidth: 42, minHeight: 30)
-                                }
-
-                                Button {
-                                    AppleHaptics.selection()
-                                    withAnimation(AppleMotion.snappy) {
-                                        zoomScale = min(2.4, zoomScale + 0.2)
-                                    }
-                                } label: {
-                                    Image(systemName: "plus")
-                                        .font(.caption.weight(.semibold))
-                                        .frame(width: 30, height: 30)
-                                }
-                            }
-                            .buttonStyle(.plain)
-                            .padding(.horizontal, 6)
-                            .padding(.vertical, 4)
-                            .glassEffect(.regular.interactive(), in: .capsule)
-                            .glassEffectID("topology-zoom", in: glassNamespace)
-                        }
+                        )
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 11)
+                        .slackCard(cornerRadius: SlackRadius.banner)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
                     }
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 14)
+
+                    HStack(spacing: 10) {
+                        SlackSegmentedControl(
+                            items: TopologyScope.allCases,
+                            selection: $scope,
+                            title: \.shortTitle
+                        )
+                        .frame(maxWidth: 224)
+                        .padding(4)
+                        .slackCard(cornerRadius: SlackRadius.mapButton)
+
+                        Spacer()
+
+                        HStack(spacing: 0) {
+                            Button {
+                                AppleHaptics.selection()
+                                withAnimation(AppleMotion.snappy) {
+                                    zoomScale = max(0.65, zoomScale - 0.2)
+                                }
+                            } label: {
+                                Image(systemName: "minus")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(SlackWater.ink)
+                                    .frame(width: 34, height: 34)
+                            }
+
+                            SlackVerticalRule(height: 18)
+
+                            Button {
+                                AppleHaptics.light()
+                                withAnimation(AppleMotion.smooth) {
+                                    zoomScale = 1.0
+                                    panOffset = .zero
+                                }
+                            } label: {
+                                Text("\(Int(round(zoomScale * 100)))%")
+                                    .font(.system(size: 12, weight: .semibold).monospacedDigit())
+                                    .foregroundStyle(SlackWater.blue)
+                                    .frame(minWidth: 44, minHeight: 34)
+                            }
+
+                            SlackVerticalRule(height: 18)
+
+                            Button {
+                                AppleHaptics.selection()
+                                withAnimation(AppleMotion.snappy) {
+                                    zoomScale = min(2.4, zoomScale + 0.2)
+                                }
+                            } label: {
+                                Image(systemName: "plus")
+                                    .font(.system(size: 12, weight: .semibold))
+                                    .foregroundStyle(SlackWater.ink)
+                                    .frame(width: 34, height: 34)
+                            }
+                        }
+                        .buttonStyle(.plain)
+                        .slackCard(cornerRadius: SlackRadius.mapButton)
+                    }
                 }
+                .padding(.horizontal, 16)
+                .padding(.bottom, 16)
             }
             .animation(AppleMotion.smooth, value: selection)
             .animation(AppleMotion.snappy, value: scope)
@@ -371,7 +355,7 @@ struct FullScreenTopologySheet: View {
     }
 }
 
-// MARK: - Core Port-Anchored Topology Canvas
+// MARK: - Core Port-Anchored Topology Canvas (Slack Water Marine Palette)
 
 private struct TailnetTopologyCanvas: View {
     @Environment(AppStore.self) private var store
@@ -391,7 +375,7 @@ private struct TailnetTopologyCanvas: View {
     @State private var localOffset: CGSize = .zero
     @State private var gestureDrag: CGSize = .zero
 
-    private var hubDiameter: CGFloat { compact ? 42 : 52 }
+    private var hubDiameter: CGFloat { compact ? 40 : 50 }
     private var peerIconSize: CGFloat { compact ? 32 : 40 }
     private var gatewayIconSize: CGFloat { compact ? 36 : 44 }
     private var destinationWidth: CGFloat { compact ? 124 : 152 }
@@ -508,21 +492,25 @@ private struct TailnetTopologyCanvas: View {
             let layout = computeLayout(in: size)
 
             ZStack {
-                // 1. Subtle Apple engineering dot grid + tap-to-deselect background
+                // 1. Marine Nautical Chart Grid + tap-to-deselect background
                 Canvas { ctx, canvasSize in
-                    let spacing: CGFloat = 20
-                    let dotColor = Color.primary.opacity(0.05)
-                    var x: CGFloat = spacing / 2
+                    let spacing: CGFloat = 24
+                    let gridColor = SlackWater.curve.opacity(0.08)
+                    var x: CGFloat = spacing
                     while x < canvasSize.width {
-                        var y: CGFloat = spacing / 2
-                        while y < canvasSize.height {
-                            ctx.fill(
-                                Path(ellipseIn: CGRect(x: x - 0.7, y: y - 0.7, width: 1.4, height: 1.4)),
-                                with: .color(dotColor)
-                            )
-                            y += spacing
-                        }
+                        var vLine = Path()
+                        vLine.move(to: CGPoint(x: x, y: 0))
+                        vLine.addLine(to: CGPoint(x: x, y: canvasSize.height))
+                        ctx.stroke(vLine, with: .color(gridColor), lineWidth: 0.5)
                         x += spacing
+                    }
+                    var y: CGFloat = spacing
+                    while y < canvasSize.height {
+                        var hLine = Path()
+                        hLine.move(to: CGPoint(x: 0, y: y))
+                        hLine.addLine(to: CGPoint(x: canvasSize.width, y: y))
+                        ctx.stroke(hLine, with: .color(gridColor), lineWidth: 0.5)
+                        y += spacing
                     }
                 }
                 .contentShape(Rectangle())
@@ -532,17 +520,17 @@ private struct TailnetTopologyCanvas: View {
                     }
                 }
 
-                // 2. Subtle Column Stage Headers in Layered Route Mode
+                // 2. Column Stage Headers
                 if layout.isLayered {
                     ForEach(layout.columnHeaders, id: \.title) { header in
                         Text(header.title)
-                            .font(.system(size: 9.5, weight: .semibold))
-                            .foregroundStyle(.tertiary)
+                            .font(.system(size: 10, weight: .semibold))
+                            .foregroundStyle(SlackWater.curve.opacity(0.68))
                             .position(x: header.x, y: 14)
                     }
                 }
 
-                // 3. Port-to-Port Cubic Bézier Wires (Static in compact cards; smooth GPU flow only in full screen)
+                // 3. Port-to-Port Cubic Bézier Wires
                 if shouldAnimate {
                     TimelineView(.animation(paused: !shouldAnimate)) { context in
                         let time = context.date.timeIntervalSinceReferenceDate
@@ -555,7 +543,7 @@ private struct TailnetTopologyCanvas: View {
                 }
 
                 // 4. Hub Icon
-                hubAnchoredView(labelAbove: layout.isLayered)
+                hubAnchoredView(labelAbove: false)
                     .position(layout.hubPoint)
 
                 // 5. Peer & Gateway Icons
@@ -568,13 +556,17 @@ private struct TailnetTopologyCanvas: View {
                 if let overflowPt = layout.overflowPoint, hiddenPeerOverflowCount > 0 {
                     Text(String(localized: "routes.topology.overflow_count", defaultValue: "+\(hiddenPeerOverflowCount)"))
                         .font(.system(size: 10, weight: .semibold).monospacedDigit())
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(SlackWater.secondary)
                         .frame(width: overflowWidth, height: 22)
-                        .background(AppleSurface.cardBackground, in: Capsule())
+                        .background(SlackWater.surface, in: RoundedRectangle(cornerRadius: SlackRadius.chip, style: .continuous))
+                        .overlay(
+                            RoundedRectangle(cornerRadius: SlackRadius.chip, style: .continuous)
+                                .strokeBorder(SlackWater.hairline, lineWidth: 0.5)
+                        )
                         .position(overflowPt)
                 }
 
-                // 7. Uniform Destination Cards
+                // 7. Destination Cards
                 ForEach(layout.destinationPositions, id: \.destination.id) { item in
                     destinationCardView(item.destination)
                         .position(item.point)
@@ -588,11 +580,10 @@ private struct TailnetTopologyCanvas: View {
 
     private func wiresCanvas(layout: ComputedLayout, time: Double, drawPackets: Bool) -> some View {
         Canvas { ctx, _ in
-            // Concentric ambient rings in radial modes
             if !layout.isLayered {
                 let rx = layout.radialRadiusX
                 let ry = layout.radialRadiusY
-                for factor in [0.52, 1.0] as [CGFloat] {
+                for factor in [0.54, 1.0] as [CGFloat] {
                     let rect = CGRect(
                         x: layout.hubPoint.x - rx * factor,
                         y: layout.hubPoint.y - ry * factor,
@@ -601,43 +592,35 @@ private struct TailnetTopologyCanvas: View {
                     )
                     ctx.stroke(
                         Path(ellipseIn: rect),
-                        with: .color(Color.primary.opacity(0.055)),
-                        style: StrokeStyle(lineWidth: 1, dash: factor == 1.0 ? [3, 5] : [])
+                        with: .color(SlackWater.curve.opacity(0.14)),
+                        style: StrokeStyle(lineWidth: 0.8, dash: factor == 1.0 ? [3, 4] : [])
                     )
                 }
             }
 
-            // Draw each exact port-to-port wire
             for (idx, edge) in layout.edges.enumerated() {
                 let highlighted = isEdgeHighlighted(edge)
-                let alphaScale: Double = highlighted ? 1.0 : 0.18
+                let alphaScale: Double = highlighted ? 1.0 : 0.20
                 let wire = cubicPath(for: edge)
 
                 if edge.dashed {
                     ctx.stroke(
                         wire,
-                        with: .color(edge.color.opacity(0.60 * alphaScale)),
-                        style: StrokeStyle(lineWidth: highlighted ? 1.9 : 1.3, lineCap: .round, dash: [4.5, 4])
+                        with: .color(edge.color.opacity(0.75 * alphaScale)),
+                        style: StrokeStyle(lineWidth: highlighted ? 2.0 : 1.3, lineCap: .round, dash: [4.5, 4])
                     )
                 } else {
-                    if highlighted {
-                        ctx.stroke(
-                            wire,
-                            with: .color(edge.color.opacity(0.14 * alphaScale)),
-                            style: StrokeStyle(lineWidth: 5.5, lineCap: .round)
-                        )
-                    }
                     ctx.stroke(
                         wire,
-                        with: .color(edge.color.opacity(0.48 * alphaScale)),
-                        style: StrokeStyle(lineWidth: highlighted ? 2.0 : 1.3, lineCap: .round)
+                        with: .color(edge.color.opacity(0.82 * alphaScale)),
+                        style: StrokeStyle(lineWidth: highlighted ? 2.2 : 1.4, lineCap: .round)
                     )
                 }
 
-                let portR: CGFloat = highlighted ? 2.2 : 1.6
+                let portR: CGFloat = highlighted ? 2.4 : 1.7
                 for pt in [edge.from, edge.to] {
                     let portRect = CGRect(x: pt.x - portR, y: pt.y - portR, width: portR * 2, height: portR * 2)
-                    ctx.fill(Path(ellipseIn: portRect), with: .color(edge.color.opacity(0.60 * alphaScale)))
+                    ctx.fill(Path(ellipseIn: portRect), with: .color(edge.color.opacity(0.85 * alphaScale)))
                 }
 
                 if drawPackets && edge.animated && highlighted {
@@ -646,11 +629,11 @@ private struct TailnetTopologyCanvas: View {
                     let pt = pointOnCubic(for: edge, t: CGFloat(t))
                     let fade = sin(t * .pi)
 
-                    let halo = CGRect(x: pt.x - 4.5, y: pt.y - 4.5, width: 9.0, height: 9.0)
-                    ctx.fill(Path(ellipseIn: halo), with: .color(edge.color.opacity(fade * 0.22)))
+                    let ring = CGRect(x: pt.x - 4.0, y: pt.y - 4.0, width: 8.0, height: 8.0)
+                    ctx.fill(Path(ellipseIn: ring), with: .color(SlackWater.surface.opacity(fade * 0.9)))
 
-                    let core = CGRect(x: pt.x - 2.2, y: pt.y - 2.2, width: 4.4, height: 4.4)
-                    ctx.fill(Path(ellipseIn: core), with: .color(edge.color.opacity(0.45 + fade * 0.55)))
+                    let core = CGRect(x: pt.x - 2.4, y: pt.y - 2.4, width: 4.8, height: 4.8)
+                    ctx.fill(Path(ellipseIn: core), with: .color(edge.color.opacity(0.55 + fade * 0.45)))
                 }
             }
         }
@@ -691,12 +674,12 @@ private struct TailnetTopologyCanvas: View {
         )
     }
 
-    // MARK: - Strictly Icon-Centered Node Views
+    // MARK: - Hub, Nodes & Destination Cards
 
     private func hubAnchoredView(labelAbove: Bool) -> some View {
         let isSelected = selection == .hub
         let healthy = store.overview?.healthy != false
-        let baseColor: Color = healthy ? .blue : .red
+        let baseColor: Color = healthy ? SlackWater.navy : SlackWater.nowRed
 
         return Button {
             AppleHaptics.selection()
@@ -706,53 +689,35 @@ private struct TailnetTopologyCanvas: View {
         } label: {
             ZStack {
                 Circle()
-                    .fill(baseColor.opacity(0.14))
-                    .frame(width: hubDiameter + 12, height: hubDiameter + 12)
-
-                Circle()
-                    .fill(baseColor.gradient)
+                    .fill(baseColor)
                     .frame(width: hubDiameter, height: hubDiameter)
                     .overlay {
                         Circle()
-                            .strokeBorder(
-                                LinearGradient(
-                                    colors: [.white.opacity(0.42), .clear],
-                                    startPoint: .top,
-                                    endPoint: .bottom
-                                ),
-                                lineWidth: 1
-                            )
+                            .strokeBorder(SlackWater.surface, lineWidth: isSelected ? 2.5 : 1.5)
                     }
-                    .shadow(color: baseColor.opacity(0.30), radius: 10, y: 4)
+                    .shadow(color: baseColor.opacity(0.24), radius: 8, y: 3)
 
                 Image(systemName: "network")
-                    .font(.system(size: compact ? 18 : 22, weight: .semibold))
-                    .foregroundStyle(.white)
-            }
-            .overlay {
-                if isSelected {
-                    Circle()
-                        .strokeBorder(Color.white.opacity(0.95), lineWidth: 2)
-                        .padding(2)
-                }
+                    .font(.system(size: compact ? 17 : 21, weight: .semibold))
+                    .foregroundStyle(healthy ? SlackWater.navyGlyph : Color.white)
             }
             .frame(width: hubDiameter, height: hubDiameter)
             .overlay(alignment: labelAbove ? .bottom : .top) {
                 Text(store.selectedProfile?.name ?? "Headscale")
-                    .font(.system(size: compact ? 10 : 11, weight: .semibold))
-                    .foregroundStyle(.primary)
+                    .font(.system(size: compact ? 9.5 : 11, weight: .semibold))
+                    .foregroundStyle(SlackWater.ink)
                     .lineLimit(1)
-                    .padding(.horizontal, 5)
-                    .padding(.vertical, 1.5)
+                    .truncationMode(.tail)
+                    .padding(.horizontal, 6)
+                    .padding(.vertical, 2)
                     .background(
-                        labelAbove ? Color.clear : AppleSurface.cardBackground.opacity(0.88),
-                        in: Capsule()
+                        SlackWater.surface.opacity(0.92),
+                        in: RoundedRectangle(cornerRadius: SlackRadius.chip, style: .continuous)
                     )
-                    .frame(width: compact ? 96 : 128)
+                    .frame(width: compact ? 74 : 116)
                     .fixedSize(horizontal: false, vertical: true)
-                    .offset(y: labelAbove ? -(hubDiameter + 6) : (hubDiameter + 4))
+                    .offset(y: labelAbove ? -(hubDiameter + 6) : (hubDiameter + 5))
             }
-            .scaleEffect(isSelected ? 1.07 : 1.0)
         }
         .buttonStyle(.plain)
     }
@@ -763,8 +728,8 @@ private struct TailnetTopologyCanvas: View {
         let iconSize = isGateway ? gatewayIconSize : peerIconSize
         let cornerRadius = isGateway ? max(7, iconSize * 0.27) : iconSize / 2
         let tint: Color = isGateway
-            ? (node.pendingRoutes.isEmpty ? .teal : .orange)
-            : (node.online ? .blue : .secondary)
+            ? (node.pendingRoutes.isEmpty ? SlackWater.curve : SlackWater.nowRed)
+            : (node.online ? SlackWater.blue : SlackWater.tertiary)
 
         return Button {
             AppleHaptics.selection()
@@ -780,20 +745,18 @@ private struct TailnetTopologyCanvas: View {
                     circular: !isGateway
                 )
                 .overlay {
-                    if isSelected || isGateway {
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .strokeBorder(
-                                isSelected ? tint : tint.opacity(0.42),
-                                lineWidth: isSelected ? 2 : 1.1
-                            )
-                    }
+                    RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
+                        .strokeBorder(
+                            isSelected ? tint : (isGateway ? tint.opacity(0.55) : SlackWater.surface),
+                            lineWidth: isSelected ? 2 : 1.2
+                        )
                 }
-                .shadow(color: .black.opacity(isSelected ? 0.14 : 0.05), radius: isSelected ? 8 : 4, y: 2)
+                .shadow(color: .black.opacity(0.08), radius: 5, y: 2)
 
                 NodeStatusDot(
                     status: node.status(),
                     size: 8,
-                    ringColor: AppleSurface.cardBackground
+                    ringColor: SlackWater.surface
                 )
                 .offset(x: 2, y: 2)
             }
@@ -802,25 +765,24 @@ private struct TailnetTopologyCanvas: View {
                 VStack(spacing: 1.5) {
                     Text(node.displayName)
                         .font(.system(size: compact ? 9.5 : 11, weight: isGateway || isSelected ? .semibold : .medium))
-                        .foregroundStyle(node.online ? .primary : .secondary)
+                        .foregroundStyle(node.online ? SlackWater.ink : SlackWater.secondary)
                         .lineLimit(1)
                         .truncationMode(.tail)
                         .padding(.horizontal, 5)
-                        .padding(.vertical, 1)
-                        .background(AppleSurface.cardBackground.opacity(0.84), in: Capsule())
+                        .padding(.vertical, 1.5)
+                        .background(SlackWater.surface.opacity(0.90), in: RoundedRectangle(cornerRadius: SlackRadius.chip, style: .continuous))
                         .frame(width: compact ? (isGateway ? 78 : 68) : 112)
 
                     if let ip = node.ipv4, case .measured(let ms) = store.latencies[ip], node.online {
                         Text(ms < 10 ? String(format: "%.1fms", ms) : String(format: "%.0fms", ms))
                             .font(.system(size: 9, weight: .semibold).monospacedDigit())
-                            .foregroundStyle(ms < 50 ? .green : (ms < 140 ? .blue : .orange))
+                            .foregroundStyle(ms < 50 ? SlackWater.healthyGreen : (ms < 140 ? SlackWater.curve : SlackWater.lowRed))
                     }
                 }
                 .fixedSize()
                 .offset(y: iconSize + 4)
             }
             .opacity(isDimmed ? 0.32 : 1.0)
-            .scaleEffect(isSelected ? 1.08 : 1.0)
         }
         .buttonStyle(.plain)
     }
@@ -828,7 +790,9 @@ private struct TailnetTopologyCanvas: View {
     private func destinationCardView(_ dest: TopologyDestination) -> some View {
         let isSelected = selection == .destination(dest.id)
         let isDimmed = selection != nil && !isDestinationRelatedToSelection(dest)
-        let tint: Color = dest.isPending ? .orange : (dest.isApproved ? (dest.isExit ? .blue : .green) : .secondary)
+        let tint: Color = dest.isPending
+            ? SlackWater.nowRed
+            : (dest.isApproved ? SlackWater.curve : SlackWater.secondary)
 
         return Button {
             AppleHaptics.selection()
@@ -836,17 +800,17 @@ private struct TailnetTopologyCanvas: View {
                 selection = isSelected ? nil : .destination(dest.id)
             }
         } label: {
-            HStack(spacing: 5) {
+            HStack(spacing: 6) {
                 Image(systemName: dest.isExit ? "globe" : "point.3.connected.trianglepath.dotted")
-                    .font(.system(size: compact ? 10.5 : 13, weight: .semibold))
+                    .font(.system(size: compact ? 11 : 13, weight: .semibold))
                     .foregroundStyle(tint)
-                    .frame(width: compact ? 20 : 26, height: compact ? 20 : 26)
-                    .background(tint.opacity(0.13), in: Circle())
+                    .frame(width: compact ? 20 : 24, height: compact ? 20 : 24)
+                    .background(dest.isPending ? SlackWater.lowRed.opacity(0.14) : SlackWater.blueTint, in: Circle())
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text(dest.title)
                         .font(.system(size: compact ? (dest.isExit ? 10.5 : 9.5) : 11, weight: .semibold, design: dest.isExit ? .default : .monospaced))
-                        .foregroundStyle(.primary)
+                        .foregroundStyle(SlackWater.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
 
@@ -866,14 +830,13 @@ private struct TailnetTopologyCanvas: View {
             .padding(.horizontal, 7)
             .padding(.vertical, 6)
             .frame(width: destinationWidth)
-            .background(AppleSurface.cardBackground, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .background(SlackWater.surface, in: RoundedRectangle(cornerRadius: SlackRadius.control, style: .continuous))
             .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(isSelected ? tint : tint.opacity(0.28), lineWidth: isSelected ? 1.8 : 0.8)
+                RoundedRectangle(cornerRadius: SlackRadius.control, style: .continuous)
+                    .strokeBorder(isSelected ? tint : SlackWater.hairline, lineWidth: isSelected ? 1.5 : 0.6)
             )
-            .shadow(color: .black.opacity(0.04), radius: 5, y: 2)
+            .shadow(color: .black.opacity(0.06), radius: 5, y: 2)
             .opacity(isDimmed ? 0.32 : 1.0)
-            .scaleEffect(isSelected ? 1.06 : 1.0)
         }
         .buttonStyle(.plain)
     }
@@ -973,8 +936,8 @@ private struct TailnetTopologyCanvas: View {
         let peerX = max(36, w * 0.115)
         let destX = w - destinationWidth / 2 - 10
         let midSpan = max(84, (destX - destinationWidth / 2) - (peerX + peerIconSize / 2))
-        let hubX = peerX + peerIconSize / 2 + midSpan * 0.36
-        let gwX = peerX + peerIconSize / 2 + midSpan * 0.74
+        let hubX = peerX + peerIconSize / 2 + midSpan * 0.33
+        let gwX = peerX + peerIconSize / 2 + midSpan * 0.75
 
         let topMargin: CGFloat = 44
         let bottomMargin: CGFloat = 50
@@ -1004,7 +967,7 @@ private struct TailnetTopologyCanvas: View {
                 makeHorizontalSCurve(
                     from: from,
                     to: to,
-                    color: .blue,
+                    color: SlackWater.curvePast,
                     dashed: false,
                     animated: peer.online,
                     fast: false,
@@ -1026,7 +989,7 @@ private struct TailnetTopologyCanvas: View {
                 makeHorizontalSCurve(
                     from: from,
                     to: to,
-                    color: .blue,
+                    color: SlackWater.curvePast,
                     dashed: true,
                     animated: false,
                     fast: false,
@@ -1051,7 +1014,7 @@ private struct TailnetTopologyCanvas: View {
                 makeHorizontalSCurve(
                     from: from,
                     to: to,
-                    color: gw.online ? .teal : .secondary,
+                    color: gw.online ? SlackWater.curve : SlackWater.tertiary,
                     dashed: !gw.online,
                     animated: gw.online,
                     fast: true,
@@ -1073,7 +1036,9 @@ private struct TailnetTopologyCanvas: View {
             if let gwPt = gatewayMap[dest.gatewayNodeID] {
                 let from = CGPoint(x: gwPt.x + gwR + 4, y: gwPt.y)
                 let to = CGPoint(x: pt.x - destHalfW - 4, y: pt.y)
-                let edgeColor: Color = dest.isPending ? .orange : (dest.isApproved ? (dest.isExit ? .blue : .green) : .secondary)
+                let edgeColor: Color = dest.isPending
+                    ? SlackWater.nowRed
+                    : (dest.isApproved ? SlackWater.curve : SlackWater.tertiary)
                 edges.append(
                     makeHorizontalSCurve(
                         from: from,
@@ -1151,7 +1116,7 @@ private struct TailnetTopologyCanvas: View {
                     to: to,
                     c1: ctrl,
                     c2: ctrl,
-                    color: isGW ? .teal : (node.online ? .blue : .secondary),
+                    color: isGW ? SlackWater.curve : (node.online ? SlackWater.curvePast : SlackWater.tertiary),
                     dashed: !node.online,
                     animated: node.online,
                     fast: isGW && node.online,
@@ -1263,25 +1228,26 @@ private struct TopologySelectionBar: View {
             Button(action: onClose) {
                 Image(systemName: "xmark.circle.fill")
                     .font(.body)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(SlackWater.tertiary)
             }
             .buttonStyle(.plain)
         }
         .padding(.horizontal, usesClearSurface ? 0 : 12)
         .padding(.vertical, usesClearSurface ? 0 : 9)
         .background(
-            usesClearSurface ? AnyShapeStyle(Color.clear) : AnyShapeStyle(AppleSurface.subtleFill),
-            in: RoundedRectangle(cornerRadius: 14, style: .continuous)
+            usesClearSurface ? AnyShapeStyle(Color.clear) : AnyShapeStyle(SlackWater.bannerFill),
+            in: RoundedRectangle(cornerRadius: SlackRadius.control, style: .continuous)
         )
     }
 
     private var hubSummary: some View {
         HStack(spacing: 8) {
             Image(systemName: "network")
-                .foregroundStyle(.blue)
+                .foregroundStyle(SlackWater.blue)
             VStack(alignment: .leading, spacing: 1) {
                 Text(store.selectedProfile?.name ?? String(localized: "system.section.control_plane", defaultValue: "Headscale Control Plane"))
                     .font(.caption.weight(.semibold))
+                    .foregroundStyle(SlackWater.ink)
                 Text(
                     String(
                         localized: "routes.topology.hub_summary",
@@ -1289,7 +1255,7 @@ private struct TopologySelectionBar: View {
                     )
                 )
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(SlackWater.secondary)
             }
         }
     }
@@ -1305,6 +1271,7 @@ private struct TopologySelectionBar: View {
                 HStack(spacing: 5) {
                     Text(node.displayName)
                         .font(.caption.weight(.semibold))
+                        .foregroundStyle(SlackWater.ink)
                         .lineLimit(1)
                     BadgePill(
                         text: node.online
@@ -1319,18 +1286,18 @@ private struct TopologySelectionBar: View {
                 HStack(spacing: 6) {
                     if let ip = node.ipv4 {
                         Text(ip)
-                            .font(.caption2.monospaced())
-                            .foregroundStyle(.secondary)
+                            .font(SlackType.monoMicro)
+                            .foregroundStyle(SlackWater.secondary)
                     }
                     if !node.approvedRoutes.isEmpty {
                         Text(String(localized: "routes.topology.forwarded_count", defaultValue: "Forwarded \(node.approvedRoutes.count)"))
                             .font(.caption2)
-                            .foregroundStyle(.green)
+                            .foregroundStyle(SlackWater.healthyGreen)
                     }
                     if !node.pendingRoutes.isEmpty {
                         Text(String(localized: "routes.topology.pending_count", defaultValue: "Pending \(node.pendingRoutes.count)"))
                             .font(.caption2)
-                            .foregroundStyle(.orange)
+                            .foregroundStyle(SlackWater.sunAmber)
                     }
                 }
             }
@@ -1362,7 +1329,7 @@ private struct TopologySelectionBar: View {
             let allApproved = matchedEntries.allSatisfy(\.isApproved)
             HStack(spacing: 8) {
                 Image(systemName: first.isExitRoute ? "globe" : "point.3.connected.trianglepath.dotted")
-                    .foregroundStyle(allApproved ? .green : .orange)
+                    .foregroundStyle(allApproved ? SlackWater.curve : SlackWater.nowRed)
                 VStack(alignment: .leading, spacing: 1) {
                     Text(
                         first.isExitRoute
@@ -1373,6 +1340,7 @@ private struct TopologySelectionBar: View {
                             : first.prefix
                     )
                     .font(.caption.weight(.semibold))
+                    .foregroundStyle(SlackWater.ink)
                     .lineLimit(1)
                     Text(
                         allApproved
@@ -1380,7 +1348,7 @@ private struct TopologySelectionBar: View {
                             : String(localized: "routes.topology.via_pending", defaultValue: "Via \(first.nodeName) · Pending")
                     )
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(SlackWater.secondary)
                 }
                 Spacer(minLength: 4)
                 Button(
@@ -1395,9 +1363,7 @@ private struct TopologySelectionBar: View {
                         }
                     }
                 }
-                .buttonStyle(.glassProminent)
-                .tint(allApproved ? .secondary : .green)
-                .controlSize(.mini)
+                .buttonStyle(SlackPrimaryButtonStyle(tint: allApproved ? SlackWater.secondary : SlackWater.blue, compact: true))
                 .disabled(store.isMutating)
             }
         }

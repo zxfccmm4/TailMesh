@@ -3,7 +3,6 @@ import HeadscaleKit
 
 struct NodeDetailInspector: View {
     @Environment(AppStore.self) private var store
-    @Environment(\.colorScheme) private var colorScheme
 
     let node: HSNode
     let onCustomizeIcon: (HSNode) -> Void
@@ -20,335 +19,244 @@ struct NodeDetailInspector: View {
         node.ipv4.flatMap { store.latencies[$0] }
     }
 
-    private var statusAccent: Color {
-        switch node.status() {
-        case .online: return .green
-        case .offline: return .secondary
-        case .expired: return .red
-        }
-    }
-
     var body: some View {
-        Form {
-            // 1. Apple Contacts / Find My iOS 26 Atmospheric Hero + Liquid Glass Action Deck
-            Section {
-                VStack(spacing: 16) {
-                    heroHeader
+        ScrollView {
+            VStack(alignment: .leading, spacing: SlackSpacing.cardGap) {
+                // 1. Clean Instrument Identity Header (Directly on Warm Paper Canvas)
+                heroHeader
 
-                    // Liquid Glass 4-Button Quick Action Row
-                    GlassEffectContainer(spacing: 8) {
-                        HStack(spacing: 8) {
-                            quickActionTile(
-                                title: copiedPrimaryIP
-                                    ? String(localized: "common.copied", defaultValue: "Copied")
-                                    : String(localized: "common.copy_ip", defaultValue: "Copy IP"),
-                                systemImage: copiedPrimaryIP ? "checkmark" : "doc.on.doc",
-                                tint: copiedPrimaryIP ? .green : .blue,
-                                disabled: node.ipv4 == nil
-                            ) {
-                                if let ip = node.ipv4 {
-                                    AppleHaptics.light()
-                                    store.copyToClipboard(ip, label: ip)
-                                    copiedPrimaryIP = true
-                                    Task { @MainActor in
-                                        try? await Task.sleep(for: .seconds(1.4))
-                                        copiedPrimaryIP = false
-                                    }
-                                }
-                            }
+                // 2. Unified 4-Column Quick Action Strip (One White 18pt Card, Split by Hairlines)
+                quickActionDeck
 
-                            quickActionTile(
-                                title: String(localized: "nav.tab.routes", defaultValue: "Routes"),
-                                systemImage: "point.3.connected.trianglepath.dotted",
-                                tint: node.pendingRoutes.isEmpty ? .teal : .orange,
-                                badgeCount: node.pendingRoutes.count,
-                                disabled: !node.hasAnyRoutes
-                            ) {
-                                AppleHaptics.light()
-                                onRoutes(node)
-                            }
-
-                            quickActionTile(
-                                title: String(localized: "nodes.detail.quick.tags", defaultValue: "Tags"),
-                                systemImage: "tag.fill",
-                                tint: .indigo,
-                                badgeCount: node.tags.count
-                            ) {
-                                AppleHaptics.light()
-                                onTags(node)
-                            }
-
-                            quickActionTile(
-                                title: String(localized: "nodes.field.expiry", defaultValue: "Expiry"),
-                                systemImage: "clock.fill",
-                                tint: .orange
-                            ) {
-                                AppleHaptics.light()
-                                onExpiry(node)
-                            }
-                        }
-                    }
-                }
-                .padding(.vertical, 6)
-            }
-            .listRowBackground(Color.clear)
-            .listRowInsets(EdgeInsets(top: 6, leading: 16, bottom: 6, trailing: 16))
-
-            // 2. Sculpted Connection Path Summary
-            Section("nodes.detail.section.connection_path") {
-                NodeConnectionPathCard(
-                    node: node,
-                    serverName: store.selectedProfile?.name ?? "Headscale",
-                    latency: currentLatency,
-                    isProbing: store.isProbingLatency,
-                    iconAssignment: store.nodeIconAssignment(for: node)
-                )
-            }
-
-            // 3. Network & Visual Routes / Tags
-            Section("nodes.detail.section.network_routes") {
-                if let ipv4 = node.ipv4 {
-                    copyableRow("IPv4", value: ipv4)
-                }
-                if let ipv6 = node.ipv6 {
-                    copyableRow("IPv6", value: ipv6)
-                }
-                if let fqdn = node.magicDNSName(baseDomain: store.effectiveMagicDNSDomain) {
-                    copyableRow("MagicDNS", value: fqdn)
-                }
-
-                // Approved Routes (Visual Wrapping Pills)
-                if node.approvedRoutes.isEmpty {
-                    LabeledContent("nodes.field.approved_routes", value: String(localized: "common.none", defaultValue: "None"))
-                } else {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text("nodes.field.approved_routes")
-                                .font(.subheadline)
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            Text("\(node.approvedRoutes.count)")
-                                .font(.caption.monospacedDigit())
-                                .foregroundStyle(.secondary)
-                        }
-                        FlowTagLayout(horizontalSpacing: 6, verticalSpacing: 6) {
-                            ForEach(node.approvedRoutes, id: \.self) { route in
-                                Button {
-                                    AppleHaptics.light()
-                                    store.copyToClipboard(route, label: route)
-                                } label: {
-                                    let isExit = route == "0.0.0.0/0" || route == "::/0"
-                                    BadgePill(
-                                        text: route,
-                                        tone: isExit ? .accent : .success,
-                                        icon: isExit ? "globe" : "checkmark",
-                                        monospaced: true
-                                    )
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-                    .padding(.vertical, 3)
-                }
-
-                // Pending Routes (Visual Wrapping Pills + One-Tap Review)
-                if !node.pendingRoutes.isEmpty {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text("nodes.field.pending_routes")
-                                .font(.subheadline)
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            Button("nav.tab.routes") {
-                                AppleHaptics.light()
-                                onRoutes(node)
-                            }
-                            .font(.caption.weight(.semibold))
-                            .buttonStyle(.bordered)
-                            .tint(.orange)
-                            .controlSize(.mini)
-                        }
-                        FlowTagLayout(horizontalSpacing: 6, verticalSpacing: 6) {
-                            ForEach(node.pendingRoutes, id: \.self) { route in
-                                BadgePill(
-                                    text: route,
-                                    tone: .warning,
-                                    icon: "clock",
-                                    monospaced: true
-                                )
-                            }
-                        }
-                    }
-                    .padding(.vertical, 3)
-                }
-
-                // ACL Tags (Visual Wrapping Pills)
-                if node.tags.isEmpty {
-                    LabeledContent("nodes.field.acl_tags", value: String(localized: "common.none", defaultValue: "None"))
-                } else {
-                    VStack(alignment: .leading, spacing: 8) {
-                        HStack {
-                            Text("nodes.field.acl_tags")
-                                .font(.subheadline)
-                                .foregroundStyle(.primary)
-                            Spacer()
-                            Text("\(node.tags.count)")
-                                .font(.caption.monospacedDigit())
-                                .foregroundStyle(.secondary)
-                        }
-                        FlowTagLayout(horizontalSpacing: 6, verticalSpacing: 6) {
-                            ForEach(node.tags, id: \.self) { tag in
-                                Button {
-                                    AppleHaptics.light()
-                                    store.copyToClipboard(tag, label: tag)
-                                } label: {
-                                    BadgePill(text: tag, tone: .accent, icon: "tag.fill", monospaced: true)
-                                }
-                                .buttonStyle(.plain)
-                            }
-                        }
-                    }
-                    .padding(.vertical, 3)
-                }
-            }
-
-            // 4. DERP & Direct Endpoints
-            if let e = node.enrichment, (!e.derpLatencies.isEmpty || !e.endpoints.isEmpty) {
-                Section("nodes.detail.section.derp_endpoints") {
-                    ForEach(e.derpLatencies.prefix(5), id: \.regionName) { derp in
-                        VStack(alignment: .leading, spacing: 6) {
-                            HStack(spacing: 6) {
-                                Text(derp.regionName)
-                                    .font(.subheadline.weight(derp.preferred ? .semibold : .regular))
-                                if derp.preferred {
-                                    BadgePill(text: String(localized: "nodes.detail.primary_relay", defaultValue: "Preferred"), tone: .accent)
-                                }
-                                Spacer()
-                                Text(String(format: "%.1f ms", derp.latencyMs))
-                                    .font(.callout.monospacedDigit().weight(.semibold))
-                                    .foregroundStyle(derp.latencyMs < 50 ? .green : (derp.latencyMs < 120 ? .primary : .orange))
-                            }
-                            LatencyQualityBar(latencyMs: derp.latencyMs)
-                        }
-                        .padding(.vertical, 3)
-                    }
-                    ForEach(e.endpoints.prefix(3), id: \.self) { ep in
-                        copyableRow(String(localized: "nodes.field.direct_endpoint", defaultValue: "Direct Endpoint"), value: ep)
-                    }
-                }
-            }
-
-            // 5. Device & Management
-            Section("nodes.detail.section.basic_info") {
-                LabeledContent("nodes.field.id", value: "#\(node.id)")
-                LabeledContent("nodes.field.hostname", value: node.name.isEmpty ? "—" : node.name)
-                LabeledContent("nodes.field.owner_user", value: node.userLabel)
-                LabeledContent("nodes.field.register_method", value: node.registerMethod.localizedLabel)
-                LabeledContent("nodes.field.created_at", value: TimeDisplay.absolute(node.createdAt))
-                LabeledContent(
-                    "nodes.field.last_seen",
-                    value: node.online
-                        ? String(localized: "nodes.detail.currently_online", defaultValue: "Online now")
-                        : TimeDisplay.absolute(node.lastSeen)
-                )
-                LabeledContent(
-                    "nodes.field.expiry",
-                    value: node.enrichment?.keyExpiryDisabled == true || node.expiry == nil
-                        ? String(localized: "nodes.detail.never_expires", defaultValue: "Never (Disabled)")
-                        : TimeDisplay.absolute(node.expiry)
-                )
-            }
-
-            if let e = node.enrichment {
-                Section("nodes.detail.section.client_env") {
-                    if let osName = e.osDisplayName {
-                        LabeledContent("nodes.field.os", value: osName)
-                    }
-                    if let ver = e.clientVersion {
-                        let suffix = e.updateAvailable
-                            ? String(localized: "nodes.detail.update_available_suffix", defaultValue: " (Update Available)")
-                            : ""
-                        LabeledContent("nodes.field.tailscale_version", value: ver + suffix)
-                    }
-                    LabeledContent(
-                        "Tailscale SSH",
-                        value: e.sshEnabled
-                            ? String(localized: "common.enabled", defaultValue: "Enabled")
-                            : String(localized: "common.disabled", defaultValue: "Disabled")
+                // 3. Connection Path Card
+                sectionBlock(title: String(localized: "nodes.detail.section.connection_path", defaultValue: "Connection Path")) {
+                    NodeConnectionPathCard(
+                        node: node,
+                        serverName: store.selectedProfile?.name ?? "Headscale",
+                        latency: currentLatency,
+                        isProbing: store.isProbingLatency,
+                        iconAssignment: store.nodeIconAssignment(for: node)
                     )
-                    if store.capabilities.supportsDeviceApproval {
-                        Toggle("nodes.field.device_authorized", isOn: Binding(
-                            get: { e.authorized },
-                            set: { next in
-                                AppleHaptics.medium()
-                                Task { await store.setAuthorized(for: node, authorized: next) }
+                    .padding(.horizontal, 14)
+                    .padding(.vertical, 12)
+                }
+
+                // 4. Network & Visual Routes / Tags Card
+                sectionBlock(title: String(localized: "nodes.detail.section.network_routes", defaultValue: "Network & Routes")) {
+                    VStack(spacing: 0) {
+                        var hasPreceding = false
+                        if let ipv4 = node.ipv4 {
+                            let _ = (hasPreceding = true)
+                            copyableRow("IPv4", value: ipv4)
+                        }
+                        if let ipv6 = node.ipv6 {
+                            if hasPreceding { SlackHairline(leadingInset: 16) }
+                            let _ = (hasPreceding = true)
+                            copyableRow("IPv6", value: ipv6)
+                        }
+                        if let fqdn = node.magicDNSName(baseDomain: store.effectiveMagicDNSDomain) {
+                            if hasPreceding { SlackHairline(leadingInset: 16) }
+                            let _ = (hasPreceding = true)
+                            copyableRow("MagicDNS", value: fqdn)
+                        }
+
+                        if hasPreceding { SlackHairline(leadingInset: 16) }
+                        approvedRoutesBlock
+
+                        if !node.pendingRoutes.isEmpty {
+                            SlackHairline(leadingInset: 16)
+                            pendingRoutesBlock
+                        }
+
+                        SlackHairline(leadingInset: 16)
+                        tagsBlock
+                    }
+                }
+
+                // 5. DERP Relays & Direct Endpoints
+                if let e = node.enrichment, (!e.derpLatencies.isEmpty || !e.endpoints.isEmpty) {
+                    sectionBlock(title: String(localized: "nodes.detail.section.derp_endpoints", defaultValue: "DERP Relays & Endpoints")) {
+                        VStack(spacing: 0) {
+                            ForEach(Array(e.derpLatencies.prefix(5).enumerated()), id: \.element.regionName) { idx, derp in
+                                if idx > 0 { SlackHairline(leadingInset: 16) }
+                                VStack(alignment: .leading, spacing: 6) {
+                                    HStack(spacing: 6) {
+                                        Text(derp.regionName)
+                                            .font(.system(size: 14.5, weight: derp.preferred ? .semibold : .regular))
+                                            .foregroundStyle(SlackWater.ink)
+                                        if derp.preferred {
+                                            BadgePill(text: String(localized: "nodes.detail.primary_relay", defaultValue: "Preferred"), tone: .accent)
+                                        }
+                                        Spacer()
+                                        Text(String(format: "%.1f ms", derp.latencyMs))
+                                            .font(.system(size: 14.5, weight: .semibold).monospacedDigit())
+                                            .foregroundStyle(derp.latencyMs < 50 ? SlackWater.healthyGreen : (derp.latencyMs < 120 ? SlackWater.ink : SlackWater.lowRed))
+                                    }
+                                    LatencyQualityBar(latencyMs: derp.latencyMs)
+                                }
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 12)
                             }
-                        ))
+                            ForEach(Array(e.endpoints.prefix(3).enumerated()), id: \.element) { idx, ep in
+                                if !e.derpLatencies.isEmpty || idx > 0 { SlackHairline(leadingInset: 16) }
+                                copyableRow(String(localized: "nodes.field.direct_endpoint", defaultValue: "Direct Endpoint"), value: ep)
+                            }
+                        }
                     }
                 }
-            }
 
-            Section("nodes.detail.section.quick_actions") {
-                Button {
-                    AppleHaptics.light()
-                    onRename(node)
-                } label: {
-                    Label("nodes.action.rename", systemImage: "pencil")
-                }
-
-                Button {
-                    AppleHaptics.light()
-                    onCustomizeIcon(node)
-                } label: {
-                    Label("nodes.action.customize_icon", systemImage: "sparkles.rectangle.stack")
-                }
-
-                if store.capabilities.supportsRemoteClientUpdate && node.online {
-                    Button {
-                        AppleHaptics.medium()
-                        Task { await store.triggerClientUpdate(for: node) }
-                    } label: {
-                        Label("nodes.action.remote_update_client", systemImage: "arrow.down.circle")
+                // 6. Basic Device Metadata
+                sectionBlock(title: String(localized: "nodes.detail.section.basic_info", defaultValue: "Device Info")) {
+                    VStack(spacing: 0) {
+                        keyValueRow(String(localized: "nodes.field.id", defaultValue: "ID"), value: "#\(node.id)", monospaced: true)
+                        SlackHairline(leadingInset: 16)
+                        keyValueRow(String(localized: "nodes.field.hostname", defaultValue: "Hostname"), value: node.name.isEmpty ? "—" : node.name, monospaced: true)
+                        SlackHairline(leadingInset: 16)
+                        keyValueRow(String(localized: "nodes.field.owner_user", defaultValue: "User"), value: node.userLabel)
+                        SlackHairline(leadingInset: 16)
+                        keyValueRow(String(localized: "nodes.field.register_method", defaultValue: "Registration"), value: node.registerMethod.localizedLabel)
+                        SlackHairline(leadingInset: 16)
+                        keyValueRow(String(localized: "nodes.field.created_at", defaultValue: "Created"), value: TimeDisplay.absolute(node.createdAt))
+                        SlackHairline(leadingInset: 16)
+                        keyValueRow(
+                            String(localized: "nodes.field.last_seen", defaultValue: "Last Seen"),
+                            value: node.online
+                                ? String(localized: "nodes.detail.currently_online", defaultValue: "Online now")
+                                : TimeDisplay.absolute(node.lastSeen)
+                        )
+                        SlackHairline(leadingInset: 16)
+                        keyValueRow(
+                            String(localized: "nodes.field.expiry", defaultValue: "Expiry"),
+                            value: node.enrichment?.keyExpiryDisabled == true || node.expiry == nil
+                                ? String(localized: "nodes.detail.never_expires", defaultValue: "Never (Disabled)")
+                                : TimeDisplay.absolute(node.expiry)
+                        )
                     }
                 }
-            }
 
-            Section("nodes.detail.section.keys") {
-                if !node.machineKey.isEmpty { copyableRow("Machine Key", value: node.machineKey) }
-                if !node.nodeKey.isEmpty { copyableRow("Node Key", value: node.nodeKey) }
-                if !node.discoKey.isEmpty { copyableRow("Disco Key", value: node.discoKey) }
-                if let pk = node.preAuthKey {
-                    let flags = [
-                        pk.reusable
-                            ? String(localized: "keys.flag.reusable", defaultValue: "Reusable")
-                            : String(localized: "keys.flag.one_off", defaultValue: "One-off"),
-                        pk.ephemeral
-                            ? String(localized: "keys.flag.ephemeral", defaultValue: "Ephemeral")
-                            : nil
-                    ]
-                    .compactMap { $0 }
-                    .joined(separator: " · ")
-                    LabeledContent("nodes.field.preauth_key", value: "#\(pk.id) · \(flags)")
+                // 7. Client Environment
+                if let e = node.enrichment {
+                    sectionBlock(title: String(localized: "nodes.detail.section.client_env", defaultValue: "Client Environment")) {
+                        VStack(spacing: 0) {
+                            if let osName = e.osDisplayName {
+                                keyValueRow(String(localized: "nodes.field.os", defaultValue: "OS"), value: osName)
+                                SlackHairline(leadingInset: 16)
+                            }
+                            if let ver = e.clientVersion {
+                                let suffix = e.updateAvailable
+                                    ? String(localized: "nodes.detail.update_available_suffix", defaultValue: " (Update Available)")
+                                    : ""
+                                keyValueRow(String(localized: "nodes.field.tailscale_version", defaultValue: "Client Version"), value: ver + suffix, monospaced: true)
+                                SlackHairline(leadingInset: 16)
+                            }
+                            keyValueRow(
+                                "Tailscale SSH",
+                                value: e.sshEnabled
+                                    ? String(localized: "common.enabled", defaultValue: "Enabled")
+                                    : String(localized: "common.disabled", defaultValue: "Disabled")
+                            )
+                            if store.capabilities.supportsDeviceApproval {
+                                SlackHairline(leadingInset: 16)
+                                HStack {
+                                    Text("nodes.field.device_authorized")
+                                        .font(SlackType.row)
+                                        .foregroundStyle(SlackWater.ink)
+                                    Spacer()
+                                    Toggle("", isOn: Binding(
+                                        get: { e.authorized },
+                                        set: { next in
+                                            AppleHaptics.medium()
+                                            Task { await store.setAuthorized(for: node, authorized: next) }
+                                        }
+                                    ))
+                                    .labelsHidden()
+                                    .tint(SlackWater.blue)
+                                }
+                                .padding(.horizontal, 16)
+                                .padding(.vertical, 10)
+                            }
+                        }
+                    }
                 }
-            }
 
-            Section {
+                // 8. Management Actions
+                sectionBlock(title: String(localized: "nodes.detail.section.quick_actions", defaultValue: "Management")) {
+                    VStack(spacing: 0) {
+                        actionListRow(title: String(localized: "nodes.action.rename", defaultValue: "Rename Node"), icon: "pencil") {
+                            onRename(node)
+                        }
+                        SlackHairline(leadingInset: 48)
+                        actionListRow(title: String(localized: "nodes.action.customize_icon", defaultValue: "Customize Icon"), icon: "sparkles.rectangle.stack") {
+                            onCustomizeIcon(node)
+                        }
+                        if store.capabilities.supportsRemoteClientUpdate && node.online {
+                            SlackHairline(leadingInset: 48)
+                            actionListRow(title: String(localized: "nodes.action.remote_update_client", defaultValue: "Update Client Remotely"), icon: "arrow.down.circle") {
+                                Task { await store.triggerClientUpdate(for: node) }
+                            }
+                        }
+                    }
+                }
+
+                // 9. Cryptographic Keys
+                sectionBlock(title: String(localized: "nodes.detail.section.keys", defaultValue: "Keys")) {
+                    VStack(spacing: 0) {
+                        var hasKey = false
+                        if !node.machineKey.isEmpty {
+                            let _ = (hasKey = true)
+                            copyableRow("Machine Key", value: node.machineKey)
+                        }
+                        if !node.nodeKey.isEmpty {
+                            if hasKey { SlackHairline(leadingInset: 16) }
+                            let _ = (hasKey = true)
+                            copyableRow("Node Key", value: node.nodeKey)
+                        }
+                        if !node.discoKey.isEmpty {
+                            if hasKey { SlackHairline(leadingInset: 16) }
+                            let _ = (hasKey = true)
+                            copyableRow("Disco Key", value: node.discoKey)
+                        }
+                        if let pk = node.preAuthKey {
+                            if hasKey { SlackHairline(leadingInset: 16) }
+                            let flags = [
+                                pk.reusable
+                                    ? String(localized: "keys.flag.reusable", defaultValue: "Reusable")
+                                    : String(localized: "keys.flag.one_off", defaultValue: "One-off"),
+                                pk.ephemeral
+                                    ? String(localized: "keys.flag.ephemeral", defaultValue: "Ephemeral")
+                                    : nil
+                            ]
+                            .compactMap { $0 }
+                            .joined(separator: " · ")
+                            keyValueRow(String(localized: "nodes.field.preauth_key", defaultValue: "Pre-Auth Key"), value: "#\(pk.id) · \(flags)")
+                        }
+                    }
+                }
+
+                // 10. Destructive Action
                 Button(role: .destructive) {
                     AppleHaptics.warning()
                     onDelete(node)
                 } label: {
-                    HStack {
+                    HStack(spacing: 7) {
                         Spacer()
-                        Label("nodes.detail.delete_node", systemImage: "trash")
-                            .font(.body.weight(.medium))
+                        Image(systemName: "trash")
+                            .font(.system(size: 14, weight: .semibold))
+                        Text("nodes.detail.delete_node")
+                            .font(.system(size: 15.5, weight: .semibold))
                         Spacer()
                     }
+                    .foregroundStyle(SlackWater.nowRed)
+                    .padding(.vertical, 14)
+                    .slackCard()
                 }
+                .buttonStyle(SlackQuietButtonStyle())
             }
+            .padding(.horizontal, SlackSpacing.screenMargin)
+            .padding(.top, 12)
+            .padding(.bottom, 32)
         }
-        .formStyle(.grouped)
-        .scrollEdgeEffectStyle(.soft, for: .all)
+        .background(SlackWater.canvas.ignoresSafeArea())
         .navigationTitle(node.displayName)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -375,53 +283,36 @@ struct NodeDetailInspector: View {
         #endif
     }
 
-    // MARK: - Atmospheric Identity Hero
+    // MARK: - Hero Header (Warm Paper Canvas, Zero Radial Glow)
 
     private var heroHeader: some View {
-        VStack(spacing: 11) {
+        HStack(spacing: 14) {
             Button {
                 AppleHaptics.light()
                 onCustomizeIcon(node)
             } label: {
-                ZStack {
-                    Circle()
-                        .fill(
-                            RadialGradient(
-                                colors: [
-                                    statusAccent.opacity(colorScheme == .dark ? 0.28 : 0.16),
-                                    Color.clear
-                                ],
-                                center: .center,
-                                startRadius: 12,
-                                endRadius: 52
-                            )
-                        )
-                        .frame(width: 98, height: 98)
-
-                    ZStack(alignment: .bottomTrailing) {
-                        NodeIconAvatar(
-                            node: node,
-                            assignment: store.nodeIconAssignment(for: node),
-                            size: 66
-                        )
-                        .shadow(color: .black.opacity(colorScheme == .dark ? 0.35 : 0.10), radius: 10, y: 4)
-
-                        NodeStatusDot(
-                            status: node.status(),
-                            size: 14,
-                            ringColor: AppleSurface.groupedBackground
-                        )
-                        .offset(x: 3, y: 3)
-                    }
+                ZStack(alignment: .bottomTrailing) {
+                    NodeIconAvatar(
+                        node: node,
+                        assignment: store.nodeIconAssignment(for: node),
+                        size: 56
+                    )
+                    NodeStatusDot(
+                        status: node.status(),
+                        size: 13,
+                        ringColor: SlackWater.canvas
+                    )
+                    .offset(x: 3, y: 3)
                 }
             }
-            .buttonStyle(AppleCardButtonStyle(pressedScale: 0.95))
+            .buttonStyle(SlackQuietButtonStyle())
             .accessibilityLabel("nodes.action.customize_icon")
 
-            VStack(spacing: 6) {
+            VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 6) {
                     Text(node.displayName)
-                        .font(.system(.title2, design: .rounded, weight: .bold))
+                        .font(SlackType.section)
+                        .foregroundStyle(SlackWater.ink)
                         .lineLimit(1)
                     if node.isExitNode {
                         BadgePill(text: String(localized: "common.exit", defaultValue: "Exit"), tone: .accent, icon: "globe")
@@ -438,12 +329,78 @@ struct NodeDetailInspector: View {
                     LatencyBadge(
                         online: node.online,
                         result: currentLatency,
-                        isProbing: store.isProbingLatency
+                        isProbing: store.isProbingLatency,
+                        compactPlain: true
                     )
                 }
             }
+
+            Spacer(minLength: 0)
         }
-        .frame(maxWidth: .infinity)
+        .padding(.vertical, 4)
+    }
+
+    // MARK: - Unified 4-Action Instrument Bar
+
+    private var quickActionDeck: some View {
+        HStack(spacing: 0) {
+            quickActionTile(
+                title: copiedPrimaryIP
+                    ? String(localized: "common.copied", defaultValue: "Copied")
+                    : String(localized: "common.copy_ip", defaultValue: "Copy IP"),
+                systemImage: copiedPrimaryIP ? "checkmark" : "doc.on.doc",
+                tint: copiedPrimaryIP ? SlackWater.healthyGreen : SlackWater.blue,
+                disabled: node.ipv4 == nil
+            ) {
+                if let ip = node.ipv4 {
+                    AppleHaptics.light()
+                    store.copyToClipboard(ip, label: ip)
+                    copiedPrimaryIP = true
+                    Task { @MainActor in
+                        try? await Task.sleep(for: .seconds(1.4))
+                        copiedPrimaryIP = false
+                    }
+                }
+            }
+
+            SlackVerticalRule(height: 28)
+
+            quickActionTile(
+                title: String(localized: "nav.tab.routes", defaultValue: "Routes"),
+                systemImage: "point.3.connected.trianglepath.dotted",
+                tint: node.pendingRoutes.isEmpty ? SlackWater.blue : SlackWater.sunAmber,
+                badgeCount: node.pendingRoutes.count,
+                disabled: !node.hasAnyRoutes
+            ) {
+                AppleHaptics.light()
+                onRoutes(node)
+            }
+
+            SlackVerticalRule(height: 28)
+
+            quickActionTile(
+                title: String(localized: "nodes.detail.quick.tags", defaultValue: "Tags"),
+                systemImage: "tag",
+                tint: SlackWater.blue,
+                badgeCount: node.tags.count
+            ) {
+                AppleHaptics.light()
+                onTags(node)
+            }
+
+            SlackVerticalRule(height: 28)
+
+            quickActionTile(
+                title: String(localized: "nodes.field.expiry", defaultValue: "Expiry"),
+                systemImage: "clock",
+                tint: SlackWater.blue
+            ) {
+                AppleHaptics.light()
+                onExpiry(node)
+            }
+        }
+        .padding(.vertical, 8)
+        .slackCard()
     }
 
     private func quickActionTile(
@@ -455,17 +412,17 @@ struct NodeDetailInspector: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            VStack(spacing: 6) {
+            VStack(spacing: 5) {
                 ZStack(alignment: .topTrailing) {
                     Image(systemName: systemImage)
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(disabled ? Color.secondary.opacity(0.45) : tint)
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(disabled ? SlackWater.tertiary : tint)
                         .contentTransition(.symbolEffect(.replace))
                         .frame(width: 26, height: 22)
 
                     if badgeCount > 0 && !disabled {
                         Text("\(badgeCount)")
-                            .font(.system(size: 9, weight: .bold).monospacedDigit())
+                            .font(.system(size: 9.5, weight: .bold).monospacedDigit())
                             .foregroundStyle(.white)
                             .padding(.horizontal, 4.5)
                             .padding(.vertical, 1)
@@ -475,25 +432,175 @@ struct NodeDetailInspector: View {
                 }
 
                 Text(title)
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(disabled ? .tertiary : .primary)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(disabled ? SlackWater.tertiary : SlackWater.text)
                     .lineLimit(1)
             }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 11)
-            .glassEffect(
-                disabled ? .regular : .regular.interactive(),
-                in: RoundedRectangle(cornerRadius: 16, style: .continuous)
-            )
-            .opacity(disabled ? 0.55 : 1.0)
+            .frame(maxWidth: .infinity, minHeight: 46)
+            .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(SlackQuietButtonStyle())
         .disabled(disabled)
+    }
+
+    // MARK: - Routes & Tags Blocks
+
+    private var approvedRoutesBlock: some View {
+        Group {
+            if node.approvedRoutes.isEmpty {
+                keyValueRow(String(localized: "nodes.field.approved_routes", defaultValue: "Approved Routes"), value: String(localized: "common.none", defaultValue: "None"))
+            } else {
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack {
+                        Text("nodes.field.approved_routes")
+                            .font(.system(size: 14.5, weight: .medium))
+                            .foregroundStyle(SlackWater.text)
+                        Spacer()
+                        Text("\(node.approvedRoutes.count)")
+                            .font(.system(size: 13).monospacedDigit())
+                            .foregroundStyle(SlackWater.secondary)
+                    }
+                    FlowTagLayout(horizontalSpacing: 6, verticalSpacing: 6) {
+                        ForEach(node.approvedRoutes, id: \.self) { route in
+                            Button {
+                                AppleHaptics.light()
+                                store.copyToClipboard(route, label: route)
+                            } label: {
+                                let isExit = route == "0.0.0.0/0" || route == "::/0"
+                                BadgePill(
+                                    text: route,
+                                    tone: isExit ? .accent : .success,
+                                    icon: isExit ? "globe" : "checkmark",
+                                    monospaced: true
+                                )
+                            }
+                            .buttonStyle(SlackQuietButtonStyle())
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+            }
+        }
+    }
+
+    private var pendingRoutesBlock: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack {
+                Text("nodes.field.pending_routes")
+                    .font(.system(size: 14.5, weight: .medium))
+                    .foregroundStyle(SlackWater.text)
+                Spacer()
+                Button("nav.tab.routes") {
+                    AppleHaptics.light()
+                    onRoutes(node)
+                }
+                .buttonStyle(SlackSecondaryButtonStyle(compact: true))
+            }
+            FlowTagLayout(horizontalSpacing: 6, verticalSpacing: 6) {
+                ForEach(node.pendingRoutes, id: \.self) { route in
+                    BadgePill(text: route, tone: .warning, icon: "clock", monospaced: true)
+                }
+            }
+        }
+        .padding(.horizontal, 16)
+        .padding(.vertical, 12)
+    }
+
+    private var tagsBlock: some View {
+        Group {
+            if node.tags.isEmpty {
+                keyValueRow(String(localized: "nodes.field.acl_tags", defaultValue: "ACL Tags"), value: String(localized: "common.none", defaultValue: "None"))
+            } else {
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack {
+                        Text("nodes.field.acl_tags")
+                            .font(.system(size: 14.5, weight: .medium))
+                            .foregroundStyle(SlackWater.text)
+                        Spacer()
+                        Text("\(node.tags.count)")
+                            .font(.system(size: 13).monospacedDigit())
+                            .foregroundStyle(SlackWater.secondary)
+                    }
+                    FlowTagLayout(horizontalSpacing: 6, verticalSpacing: 6) {
+                        ForEach(node.tags, id: \.self) { tag in
+                            Button {
+                                AppleHaptics.light()
+                                store.copyToClipboard(tag, label: tag)
+                            } label: {
+                                BadgePill(text: tag, tone: .accent, icon: "tag", monospaced: true)
+                            }
+                            .buttonStyle(SlackQuietButtonStyle())
+                        }
+                    }
+                }
+                .padding(.horizontal, 16)
+                .padding(.vertical, 12)
+            }
+        }
+    }
+
+    // MARK: - Section & Row Helpers
+
+    private func sectionBlock<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(SlackWater.secondary)
+                .padding(.horizontal, 4)
+
+            content()
+                .slackCard()
+        }
+    }
+
+    private func keyValueRow(_ title: String, value: String, monospaced: Bool = false) -> some View {
+        HStack(spacing: 12) {
+            Text(title)
+                .font(.system(size: 15, weight: .regular))
+                .foregroundStyle(SlackWater.secondary)
+            Spacer(minLength: 8)
+            Text(value)
+                .font(monospaced ? SlackType.monoCaption : .system(size: 15, weight: .medium))
+                .foregroundStyle(SlackWater.ink)
+                .lineLimit(1)
+                .truncationMode(.middle)
+                .multilineTextAlignment(.trailing)
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: SlackSpacing.rowHeight)
+    }
+
+    private func actionListRow(title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button {
+            AppleHaptics.light()
+            action()
+        } label: {
+            HStack(spacing: 12) {
+                SlackRowGlyph(systemImage: icon, color: SlackWater.blue, size: 16, frameWidth: 20)
+                Text(title)
+                    .font(SlackType.row)
+                    .foregroundStyle(SlackWater.ink)
+                Spacer()
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(SlackWater.tertiary)
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: SlackSpacing.rowHeight)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(SlackQuietButtonStyle())
     }
 
     private func copyableRow(_ title: String, value: String) -> some View {
         let isCopied = copiedField == "\(title):\(value)"
-        return LabeledContent(title) {
+        return HStack(spacing: 10) {
+            Text(title)
+                .font(.system(size: 15, weight: .regular))
+                .foregroundStyle(SlackWater.secondary)
+                .layoutPriority(1)
+            Spacer(minLength: 8)
             Button {
                 AppleHaptics.light()
                 store.copyToClipboard(value, label: title)
@@ -507,24 +614,26 @@ struct NodeDetailInspector: View {
             } label: {
                 HStack(spacing: 5) {
                     Text(value)
-                        .font(.caption.monospaced())
+                        .font(SlackType.monoCaption)
+                        .foregroundStyle(isCopied ? SlackWater.healthyGreen : SlackWater.ink)
                         .lineLimit(1)
                         .truncationMode(.middle)
                     Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(isCopied ? .green : .secondary)
+                        .font(.system(size: 10.5, weight: .semibold))
+                        .foregroundStyle(isCopied ? SlackWater.healthyGreen : SlackWater.blue)
                         .contentTransition(.symbolEffect(.replace))
                 }
                 .padding(.horizontal, 8)
-                .padding(.vertical, 3.5)
+                .padding(.vertical, 4)
                 .background(
-                    isCopied ? Color.green.opacity(0.12) : AppleSurface.subtleFill,
-                    in: Capsule()
+                    isCopied ? SlackWater.windChip.opacity(0.55) : SlackWater.controlFill,
+                    in: RoundedRectangle(cornerRadius: SlackRadius.chip, style: .continuous)
                 )
             }
             .buttonStyle(.plain)
-            .foregroundStyle(isCopied ? .green : .secondary)
             .animation(AppleMotion.snappy, value: isCopied)
         }
+        .padding(.horizontal, 16)
+        .frame(minHeight: SlackSpacing.rowHeight)
     }
 }

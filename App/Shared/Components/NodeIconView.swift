@@ -14,23 +14,23 @@ typealias PlatformImage = NSImage
 extension NodeIconTint {
     var swiftUIColor: Color {
         switch self {
-        case .auto: return .secondary
-        case .blue: return .blue
-        case .teal: return .teal
-        case .green: return .green
-        case .indigo: return .indigo
-        case .purple: return .purple
-        case .orange: return .orange
-        case .pink: return .pink
-        case .red: return .red
-        case .gray: return .gray
+        case .auto: return SlackWater.secondary
+        case .blue: return SlackWater.blue
+        case .teal: return SlackWater.curve
+        case .green: return SlackWater.healthyGreen
+        case .indigo: return SlackWater.curve
+        case .purple: return SlackWater.windViolet
+        case .orange: return SlackWater.sunAmber
+        case .pink: return SlackWater.lowRed
+        case .red: return SlackWater.nowRed
+        case .gray: return SlackWater.secondary
         }
     }
 
     var badgeBackground: Color {
         switch self {
-        case .auto: return AppleSurface.subtleFill
-        default: return swiftUIColor.opacity(0.14)
+        case .auto: return SlackWater.controlFill
+        default: return swiftUIColor.opacity(0.13)
         }
     }
 }

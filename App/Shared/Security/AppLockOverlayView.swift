@@ -2,53 +2,35 @@ import SwiftUI
 
 struct AppLockOverlayView: View {
     @Environment(BiometricLockManager.self) private var lockManager
-    @Environment(\.colorScheme) private var colorScheme
 
     @State private var shakeTrigger: CGFloat = 0
 
     var body: some View {
         ZStack {
-            Rectangle()
-                .fill(.ultraThinMaterial)
+            SlackWater.canvas
                 .ignoresSafeArea()
 
-            RadialGradient(
-                colors: [
-                    Color.accentColor.opacity(colorScheme == .dark ? 0.20 : 0.10),
-                    Color.clear
-                ],
-                center: .center,
-                startRadius: 20,
-                endRadius: 320
-            )
-            .ignoresSafeArea()
-
-            VStack(spacing: 22) {
-                ZStack {
-                    Circle()
-                        .fill(Color.accentColor.opacity(0.14))
-                        .frame(width: 84, height: 84)
-                        .overlay {
-                            Circle()
-                                .strokeBorder(Color.accentColor.opacity(0.28), lineWidth: 0.75)
-                        }
-                    Image(systemName: lockManager.biometrySymbol)
-                        .font(.system(size: 38, weight: .medium))
-                        .foregroundStyle(.tint)
-                        .symbolEffect(.pulse, isActive: lockManager.isAuthenticating)
-                }
+            VStack(spacing: 20) {
+                SlackStatusCircle(
+                    systemImage: lockManager.biometrySymbol,
+                    iconColor: SlackWater.blue,
+                    fillColor: SlackWater.blueTint,
+                    size: 62
+                )
+                .symbolEffect(.pulse, isActive: lockManager.isAuthenticating)
 
                 VStack(spacing: 6) {
                     Text("security.locked.title")
-                        .font(.system(.title2, design: .rounded, weight: .bold))
+                        .font(SlackType.section)
+                        .foregroundStyle(SlackWater.ink)
                     Text(
                         String(
                             localized: "security.locked.subtitle",
                             defaultValue: "Unlock with \(lockManager.biometryLabel) to manage your Tailnet and keys"
                         )
                     )
-                    .font(.subheadline)
-                    .foregroundStyle(.secondary)
+                    .font(SlackType.meta)
+                    .foregroundStyle(SlackWater.secondary)
                     .multilineTextAlignment(.center)
                     .lineSpacing(2)
                 }
@@ -59,7 +41,9 @@ struct AppLockOverlayView: View {
                 } label: {
                     HStack(spacing: 8) {
                         if lockManager.isAuthenticating {
-                            ProgressView().controlSize(.small)
+                            ProgressView()
+                                .controlSize(.small)
+                                .tint(.white)
                         } else {
                             Image(systemName: lockManager.biometrySymbol)
                         }
@@ -68,27 +52,23 @@ struct AppLockOverlayView: View {
                                 ? String(localized: "security.authenticating", defaultValue: "Authenticating…")
                                 : String(localized: "security.unlock_with", defaultValue: "Unlock with \(lockManager.biometryLabel)")
                         )
-                        .font(.headline)
                     }
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
                 }
-                .buttonStyle(.glassProminent)
-                .controlSize(.large)
+                .buttonStyle(SlackPrimaryButtonStyle())
                 .disabled(lockManager.isAuthenticating)
 
                 if let error = lockManager.lastAuthError {
                     Text(error)
                         .font(.caption)
-                        .foregroundStyle(.red)
+                        .foregroundStyle(SlackWater.nowRed)
                         .multilineTextAlignment(.center)
                         .transition(.opacity)
                 }
             }
-            .padding(28)
-            .frame(maxWidth: 360)
-            .glassEffect(.regular, in: RoundedRectangle(cornerRadius: 30, style: .continuous))
-            .shadow(color: .black.opacity(colorScheme == .dark ? 0.45 : 0.14), radius: 26, y: 12)
+            .padding(24)
+            .frame(maxWidth: 348)
+            .slackCard(cornerRadius: SlackRadius.card)
             .modifier(ShakeEffect(animatableData: shakeTrigger))
             .padding(24)
         }
@@ -105,29 +85,26 @@ struct AppLockOverlayView: View {
 }
 
 struct PrivacyShieldView: View {
-    @Environment(\.colorScheme) private var colorScheme
-
     var body: some View {
         ZStack {
-            Rectangle()
-                .fill(.regularMaterial)
+            SlackWater.canvas
                 .ignoresSafeArea()
             VStack(spacing: 14) {
                 Image("AppLogo")
                     .resizable()
                     .interpolation(.high)
                     .scaledToFill()
-                    .frame(width: 72, height: 72)
-                    .clipShape(RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .frame(width: 68, height: 68)
+                    .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
                     .overlay {
-                        RoundedRectangle(cornerRadius: 18, style: .continuous)
-                            .strokeBorder(.white.opacity(colorScheme == .dark ? 0.22 : 0.14), lineWidth: 0.75)
+                        RoundedRectangle(cornerRadius: 16, style: .continuous)
+                            .strokeBorder(SlackWater.hairline, lineWidth: 0.5)
                     }
-                    .shadow(color: .black.opacity(0.22), radius: 14, y: 6)
+                    .shadow(color: .black.opacity(0.10), radius: 10, y: 4)
 
                 Text("TailMesh")
-                    .font(.system(.headline, design: .rounded, weight: .semibold))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 17, weight: .semibold))
+                    .foregroundStyle(SlackWater.secondary)
             }
         }
     }

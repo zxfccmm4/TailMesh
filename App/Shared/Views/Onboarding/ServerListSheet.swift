@@ -27,11 +27,11 @@ struct ServerListSheet: View {
                         ForEach(store.profiles) { profile in
                             let isCurrent = profile.id == store.selectedServerID
                             HStack(spacing: 12) {
-                                SettingsIconBadge(
-                                    systemImage: "server.rack",
-                                    tint: profile.badgeColor.swiftUIColor,
-                                    size: 34
-                                )
+                                Circle()
+                                    .fill(profile.badgeColor.swiftUIColor)
+                                    .frame(width: 10, height: 10)
+                                    .padding(11)
+                                    .background(SlackWater.blueTint, in: Circle())
 
                                 VStack(alignment: .leading, spacing: 3) {
                                     HStack(spacing: 6) {
@@ -124,7 +124,8 @@ struct ServerListSheet: View {
             #if os(iOS)
             .listStyle(.insetGrouped)
             #endif
-            .scrollEdgeEffectStyle(.soft, for: .all)
+            .scrollContentBackground(.hidden)
+            .background(SlackWater.canvas.ignoresSafeArea())
             .navigationTitle("onboarding.servers.title")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -169,6 +170,7 @@ struct ServerListSheet: View {
                 Text("onboarding.servers.delete_confirm_message")
             }
         }
+        .tint(SlackWater.blue)
         #if os(iOS)
         .presentationDragIndicator(.visible)
         #elseif os(macOS)

@@ -35,12 +35,11 @@ struct AuthRegistrationSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    Picker("auth.operation_type", selection: $mode) {
-                        ForEach(Mode.allCases) { item in
-                            Text(item.title).tag(item)
-                        }
-                    }
-                    .pickerStyle(.segmented)
+                    SlackSegmentedControl(
+                        items: Mode.allCases,
+                        selection: $mode,
+                        title: \.title
+                    )
                     .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                     .listRowBackground(Color.clear)
                 }
@@ -160,7 +159,8 @@ struct AuthRegistrationSheet: View {
                 }
             }
             .formStyle(.grouped)
-            .scrollEdgeEffectStyle(.soft, for: .all)
+            .scrollContentBackground(.hidden)
+            .background(SlackWater.canvas.ignoresSafeArea())
             .animation(AppleMotion.smooth, value: mode)
             .animation(AppleMotion.smooth, value: isSubmitting)
             .animation(AppleMotion.smooth, value: registeredNode?.id)
@@ -181,7 +181,6 @@ struct AuthRegistrationSheet: View {
                         ) {
                             Task { await performRegister() }
                         }
-                        .buttonStyle(.glassProminent)
                         .disabled(isSubmitting || authToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty || selectedUserID.isEmpty)
                     } else {
                         Button("auth.reject", role: .destructive) {
@@ -192,7 +191,6 @@ struct AuthRegistrationSheet: View {
                         Button("auth.approve") {
                             Task { await performDecision(approve: true) }
                         }
-                        .buttonStyle(.glassProminent)
                         .disabled(isSubmitting || authToken.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
                 }
@@ -210,6 +208,7 @@ struct AuthRegistrationSheet: View {
                 }
             }
         }
+        .tint(SlackWater.blue)
         #if os(iOS)
         .presentationDragIndicator(.visible)
         #elseif os(macOS)

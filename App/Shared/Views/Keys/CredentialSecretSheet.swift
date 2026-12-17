@@ -123,7 +123,8 @@ struct CredentialSecretSheet: View {
                 metadataSection
             }
             .formStyle(.grouped)
-            .scrollEdgeEffectStyle(.soft, for: .all)
+            .scrollContentBackground(.hidden)
+            .background(SlackWater.canvas.ignoresSafeArea())
             .animation(AppleMotion.smooth, value: savedPlaintext != nil)
             .animation(AppleMotion.snappy, value: revealSecret)
             .navigationTitle(target.navigationTitle)
@@ -154,6 +155,7 @@ struct CredentialSecretSheet: View {
                 Text("keys.secret.remove_confirm.message")
             }
         }
+        .tint(SlackWater.blue)
         #if os(iOS)
         .presentationDragIndicator(.visible)
         #elseif os(macOS)
@@ -195,22 +197,25 @@ struct CredentialSecretSheet: View {
     private var headerIconBadge: some View {
         switch target {
         case .preAuth(let k):
-            SettingsIconBadge(
-                systemImage: "key.fill",
-                tint: k.status() == .active ? .green : (k.status() == .expired ? .red : .gray),
-                size: 36
+            SlackStatusCircle(
+                systemImage: "key",
+                iconColor: k.status() == .active ? SlackWater.blue : (k.status() == .expired ? SlackWater.nowRed : SlackWater.secondary),
+                fillColor: k.status() == .expired ? SlackWater.lowRed.opacity(0.14) : SlackWater.blueTint,
+                size: 38
             )
         case .apiKey(let k):
-            SettingsIconBadge(
-                systemImage: "key.horizontal.fill",
-                tint: k.isExpired() ? .red : .blue,
-                size: 36
+            SlackStatusCircle(
+                systemImage: "key.horizontal",
+                iconColor: k.isExpired() ? SlackWater.nowRed : SlackWater.blue,
+                fillColor: k.isExpired() ? SlackWater.lowRed.opacity(0.14) : SlackWater.blueTint,
+                size: 38
             )
         case .oauth(let c):
-            SettingsIconBadge(
-                systemImage: "person.badge.shield.checkmark.fill",
-                tint: c.isActive() ? .indigo : .gray,
-                size: 36
+            SlackStatusCircle(
+                systemImage: "person.badge.shield.checkmark",
+                iconColor: c.isActive() ? SlackWater.blue : SlackWater.secondary,
+                fillColor: SlackWater.blueTint,
+                size: 38
             )
         }
     }
@@ -278,11 +283,9 @@ struct CredentialSecretSheet: View {
                                 : String(localized: "common.show", defaultValue: "Show"),
                             systemImage: revealSecret ? "eye.slash" : "eye"
                         )
-                            .font(.caption.weight(.medium))
                             .contentTransition(.symbolEffect(.replace))
                     }
-                    .buttonStyle(.glass)
-                    .controlSize(.small)
+                    .buttonStyle(SlackSecondaryButtonStyle(compact: true))
 
                     AnimatedCopyButton(title: String(localized: "common.copy", defaultValue: "Copy"), prominent: true) {
                         store.copyToClipboard(secret, label: String(localized: "keys.secret.plaintext_label", defaultValue: "Secret Plaintext"))
@@ -424,11 +427,10 @@ struct CredentialSecretSheet: View {
                 HStack {
                     Spacer()
                     Label("keys.secret.save_to_keychain", systemImage: "lock.badge.clock")
-                        .font(.subheadline.weight(.semibold))
                     Spacer()
                 }
             }
-            .buttonStyle(.glassProminent)
+            .buttonStyle(SlackPrimaryButtonStyle())
             .disabled(backfillInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
             .listRowBackground(Color.clear)
             .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))

@@ -46,38 +46,45 @@ struct SystemAndUsersView: View {
     }
 
     var body: some View {
-        Group {
-            #if os(iOS)
-            List {
-                serviceOverviewSection
-                aiAssistantSection
-                apiCapabilitiesSection
-                securityAndSyncSection
-                usersSection
-                aboutSection
+        ScrollView {
+            VStack(alignment: .leading, spacing: SlackSpacing.cardGap) {
+                // 1. Signature Deep Navy Live-Conditions Slab (The ONE Dark Conditions Object in Slack Water)
+                navyControlPlaneSlab
+
+                // 2. AI Assistant Feature Banner (#EAF1F8)
+                aiAssistantBanner
+
+                // 3. Protocol & Capabilities Card
+                capabilitiesSectionCard
+
+                // 4. Security Card
+                securitySectionCard
+
+                // 5. Sync & Ecosystem Card
+                syncSectionCard
+
+                // 6. Users Management Card
+                usersSectionCard
+
+                // 7. About Card
+                aboutSectionCard
             }
-            .listStyle(.insetGrouped)
-            .listSectionSpacing(.compact)
-            .scrollEdgeEffectStyle(.soft, for: .all)
-            .navigationBarTitleDisplayMode(.large)
-            .refreshable {
-                await store.refreshAll(silent: true)
-            }
-            #else
-            Form {
-                serviceOverviewSection
-                aiAssistantSection
-                apiCapabilitiesSection
-                securityAndSyncSection
-                usersSection
-                aboutSection
-            }
-            .formStyle(.grouped)
-            .scrollEdgeEffectStyle(.soft, for: .all)
-            #endif
+            .padding(.horizontal, SlackSpacing.screenMargin)
+            .padding(.top, 10)
+            .padding(.bottom, 40)
+            .frame(maxWidth: 780)
+            .frame(maxWidth: .infinity)
         }
+        .background(SlackWater.canvas.ignoresSafeArea())
         .navigationTitle("nav.tab.system")
+        #if os(iOS)
+        .navigationBarTitleDisplayMode(.inline)
+        .refreshable {
+            await store.refreshAll(silent: true)
+        }
+        #else
         .navigationSubtitle(navigationSubtitleText)
+        #endif
         #if DEBUG
         .navigationDestination(isPresented: $debugPushAbout) {
             TailMeshAboutView()
@@ -90,12 +97,6 @@ struct SystemAndUsersView: View {
         #endif
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
-                #if os(iOS)
-                AssistantToolbarButton(assistant: assistantController.manager) {
-                    store.presentAssistantSheet = true
-                }
-                #endif
-
                 Button {
                     Task { await store.refreshAll(silent: false) }
                 } label: {
@@ -103,11 +104,7 @@ struct SystemAndUsersView: View {
                         .symbolEffect(.rotate, value: store.isLoading)
                 }
                 .disabled(store.isLoading)
-            }
 
-            ToolbarSpacer(.fixed, placement: .primaryAction)
-
-            ToolbarItem(placement: .primaryAction) {
                 Button {
                     AppleHaptics.light()
                     showCreateUser = true
@@ -156,494 +153,135 @@ struct SystemAndUsersView: View {
         }
     }
 
-    // MARK: - 1. Service Overview (Apple Settings Hero)
+    // MARK: - 1. Signature Deep Navy Live-Conditions Slab (#0D3B63 -> #092C4C)
 
-    @ViewBuilder
-    private var serviceOverviewSection: some View {
+    private var navyControlPlaneSlab: some View {
         let ov = store.overview
         let healthy = ov?.healthy ?? false
         let serverURL = store.effectiveServerURL
         let unconfiguredText = String(localized: "common.unconfigured", defaultValue: "Not configured")
         let domain = store.effectiveMagicDNSDomain ?? unconfiguredText
 
-        Section("system.section.control_plane") {
-            VStack(spacing: 10) {
-                HStack(spacing: 13) {
-                    MeshAvailabilityRing(
-                        online: store.onlineNodeCount,
-                        total: store.nodes.count,
-                        healthy: ov == nil ? true : healthy,
-                        size: 46,
-                        lineWidth: 4.8
-                    )
-
-                    VStack(alignment: .leading, spacing: 3) {
-                        HStack(spacing: 6) {
-                            ControlPlaneLiveDot(
-                                color: ov == nil ? .secondary : (healthy ? .green : .red),
-                                isActive: healthy,
-                                size: 7
-                            )
-                            Text(
-                                ov == nil
-                                    ? String(localized: "system.overview.waiting", defaultValue: "Awaiting health check")
-                                    : (healthy
-                                        ? String(localized: "nodes.status.control_plane_healthy", defaultValue: "Control plane running normally")
-                                        : String(localized: "nodes.status.control_plane_unhealthy", defaultValue: "Control plane connection issue"))
-                            )
-                            .font(.headline)
-                            .lineLimit(1)
-                        }
-
-                        Text(
-                            ov?.databaseConnected == true
-                                ? String(localized: "system.overview.db_ok_online", defaultValue: "Database OK · \(store.onlineNodeCount)/\(store.nodes.count) online")
-                                : String(localized: "system.overview.checking_health", defaultValue: "Checking service health")
+        return VStack(alignment: .leading, spacing: 14) {
+            // Top Live Telemetry Row
+            HStack(alignment: .top, spacing: 12) {
+                VStack(alignment: .leading, spacing: 4) {
+                    HStack(spacing: 7) {
+                        ControlPlaneLiveDot(
+                            color: ov == nil ? SlackWater.navyGlyph : (healthy ? SlackWater.navyGlyph : SlackWater.nowRed),
+                            isActive: healthy,
+                            size: 7
                         )
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
+                        Text(
+                            ov == nil
+                                ? String(localized: "system.overview.waiting", defaultValue: "Awaiting health check")
+                                : (healthy
+                                    ? String(localized: "nodes.status.control_plane_healthy", defaultValue: "Control plane running normally")
+                                    : String(localized: "nodes.status.control_plane_unhealthy", defaultValue: "Control plane connection issue"))
+                        )
+                        .font(.system(size: 13.5, weight: .semibold))
+                        .foregroundStyle(SlackWater.navyGlyph)
                         .lineLimit(1)
                     }
 
-                    Spacer(minLength: 4)
+                    HStack(alignment: .firstTextBaseline, spacing: 4) {
+                        Text("\(store.onlineNodeCount)")
+                            .font(SlackType.metric)
+                            .foregroundStyle(.white)
+                            .contentTransition(.numericText())
+                        Text("/ \(store.nodes.count)")
+                            .font(.system(size: 18, weight: .regular).monospacedDigit())
+                            .foregroundStyle(SlackWater.navySubtext)
+                        Text(String(localized: "common.online", defaultValue: "Online"))
+                            .font(.system(size: 13, weight: .medium))
+                            .foregroundStyle(SlackWater.navySubtext)
+                            .padding(.leading, 4)
+                    }
+                }
 
+                Spacer(minLength: 8)
+
+                VStack(alignment: .trailing, spacing: 5) {
                     if let ver = ov?.version?.displayVersion {
-                        BadgePill(text: ver, tone: .neutral, monospaced: true)
+                        Text(ver)
+                            .font(SlackType.monoCaption)
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 8)
+                            .padding(.vertical, 3.5)
+                            .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: SlackRadius.chip, style: .continuous))
                     }
-                }
-
-                if store.isLoading {
-                    InlineActivityBar()
-                        .transition(.opacity)
-                }
-            }
-            .padding(.vertical, 4)
-
-            if let ver = ov?.version {
-                let runtime = [ver.goVersion, ver.arch].compactMap { $0 }.joined(separator: " · ")
-                if !runtime.isEmpty {
-                    LabeledContent {
-                        Text(runtime)
-                            .font(.caption.monospaced())
-                            .foregroundStyle(.secondary)
-                    } label: {
-                        settingsLabel(String(localized: "system.overview.runtime", defaultValue: "Runtime"), icon: "cpu", tint: .indigo)
-                    }
-                }
-            }
-
-            copyableSettingsRow(
-                title: String(localized: "system.overview.public_url", defaultValue: "Server URL"),
-                icon: "link",
-                tint: .blue,
-                value: serverURL.isEmpty ? unconfiguredText : serverURL,
-                copyPayload: serverURL.isEmpty ? nil : serverURL,
-                copyLabel: String(localized: "system.overview.copy_server_url", defaultValue: "Control Plane URL")
-            )
-
-            copyableSettingsRow(
-                title: "MagicDNS",
-                icon: "globe",
-                tint: .teal,
-                value: domain,
-                copyPayload: store.effectiveMagicDNSDomain,
-                copyLabel: String(localized: "system.overview.copy_magicdns", defaultValue: "MagicDNS Domain")
-            )
-        }
-    }
-
-    private var aiAssistantSection: some View {
-        Section {
-            Button {
-                AppleHaptics.light()
-                #if os(iOS)
-                store.presentAssistantSheet = true
-                #else
-                store.activeSection = .assistant
-                #endif
-            } label: {
-                HStack(spacing: 12) {
-                    AIIconBadge(size: 34)
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("menu.ai_assistant")
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(.primary)
-                        Text("system.ai.subtitle")
-                            .font(.caption)
-                            .foregroundStyle(.secondary)
-                    }
-                    Spacer(minLength: 6)
-                    Image(systemName: "chevron.right")
-                        .font(.caption.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                }
-                .padding(.vertical, 2)
-            }
-            .tint(.primary)
-        } header: {
-            Text("system.section.ai")
-        }
-    }
-
-    private var aboutSection: some View {
-        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.3.0"
-        return Section("system.section.about") {
-            NavigationLink {
-                TailMeshAboutView()
-            } label: {
-                HStack(spacing: 12) {
-                    SettingsIconBadge(systemImage: "info.circle.fill", tint: .blue, size: 29)
-                    Text("about.title")
-                        .foregroundStyle(.primary)
-                    Spacer()
-                    Text("v\(version)")
-                        .font(.caption.monospacedDigit())
-                        .foregroundStyle(.secondary)
-                }
-            }
-        }
-    }
-
-    // MARK: - 2. Protocol & Capabilities
-
-    @ViewBuilder
-    private var apiCapabilitiesSection: some View {
-        let caps = store.capabilities
-        let policyMode = store.overview?.config?.policyMode
-
-        Section("system.section.capabilities") {
-            LabeledContent {
-                HStack(spacing: 5) {
-                    BadgePill(text: caps.preferredPrimaryAPI, tone: .accent, monospaced: true)
-                    if caps.supportsV2 { BadgePill(text: "v2", tone: .success, monospaced: true) }
-                    if caps.supportsV0 { BadgePill(text: "v0", tone: .accent, monospaced: true) }
-                }
-            } label: {
-                settingsLabel(String(localized: "system.capabilities.api_protocol", defaultValue: "API Protocol"), icon: "antenna.radiowaves.left.and.right", tint: .blue)
-            }
-
-            if let policyMode, !policyMode.isEmpty {
-                LabeledContent {
-                    BadgePill(
-                        text: policyMode,
-                        tone: policyMode == "database" ? .success : .warning,
-                        monospaced: true
-                    )
-                } label: {
-                    settingsLabel(String(localized: "system.capabilities.acl_mode", defaultValue: "ACL Policy Mode"), icon: "shield.lefthalf.filled", tint: .green)
-                }
-            }
-
-            capabilityRow(String(localized: "system.capabilities.remote_update", defaultValue: "Remote Client Update"), enabled: caps.supportsRemoteClientUpdate)
-            capabilityRow(String(localized: "system.capabilities.device_approval", defaultValue: "Device Authorization"), enabled: caps.supportsDeviceApproval)
-            capabilityRow(String(localized: "system.capabilities.runtime_config", defaultValue: "Runtime Config Read"), enabled: caps.supportsConfigEndpoint)
-        }
-    }
-
-    private func capabilityRow(_ title: String, enabled: Bool) -> some View {
-        LabeledContent(title) {
-            HStack(spacing: 4) {
-                Image(systemName: enabled ? "checkmark.circle.fill" : "minus.circle")
-                    .foregroundStyle(enabled ? .green : .secondary)
-                Text(
-                    enabled
-                        ? String(localized: "system.capabilities.supported", defaultValue: "Supported")
-                        : String(localized: "system.capabilities.not_enabled", defaultValue: "Not Enabled")
-                )
-                    .font(.caption)
-                    .foregroundStyle(enabled ? .primary : .secondary)
-            }
-        }
-    }
-
-    // MARK: - 3. Security, Sync & OS Integration (Authentic Apple Settings Rows)
-
-    @ViewBuilder
-    private var securityAndSyncSection: some View {
-        Section {
-            Toggle(isOn: Binding(
-                get: { lockManager.isLockEnabled },
-                set: { next in
-                    AppleHaptics.selection()
-                    Task {
-                        let ok = await lockManager.setLockEnabled(next)
-                        if ok {
-                            AppleHaptics.success()
-                            store.showToast(
-                                next
-                                    ? String(localized: "system.security.toast.enabled", defaultValue: "App Lock enabled")
-                                    : String(localized: "system.security.toast.disabled", defaultValue: "App Lock disabled"),
-                                kind: .success
-                            )
-                        } else if let err = lockManager.lastAuthError {
-                            AppleHaptics.error()
-                            store.showToast(err, kind: .error)
-                        }
-                    }
-                }
-            )) {
-                settingsLabel(
-                    String(localized: "system.security.app_lock", defaultValue: "App Lock (\(lockManager.biometryLabel))"),
-                    icon: lockManager.biometrySymbol,
-                    tint: .blue
-                )
-            }
-
-            if lockManager.isLockEnabled {
-                Picker(selection: Binding(
-                    get: { lockManager.gracePeriod },
-                    set: {
-                        AppleHaptics.selection()
-                        lockManager.setGracePeriod($0)
-                    }
-                )) {
-                    ForEach(LockGracePeriod.allCases) { opt in
-                        Text(opt.label).tag(opt)
-                    }
-                } label: {
-                    settingsLabel(String(localized: "system.security.relock_delay", defaultValue: "Re-lock Delay"), icon: "timer", tint: .orange)
-                }
-
-                Toggle(isOn: Binding(
-                    get: { lockManager.privacyBlurEnabled },
-                    set: {
-                        AppleHaptics.selection()
-                        lockManager.setPrivacyBlurEnabled($0)
-                    }
-                )) {
-                    settingsLabel(String(localized: "system.security.privacy_blur", defaultValue: "Background Privacy Blur"), icon: "eye.slash.fill", tint: .indigo)
-                }
-
-                Button {
-                    AppleHaptics.medium()
-                    lockManager.lockNow()
-                } label: {
-                    HStack {
-                        settingsLabel(String(localized: "menu.lock_now", defaultValue: "Lock TailMesh Now"), icon: "lock.fill", tint: .red)
-                        Spacer()
-                    }
-                }
-            }
-        } header: {
-            Text("system.section.security")
-        } footer: {
-            Text(
-                String(
-                    localized: "system.security.footer",
-                    defaultValue: "When enabled, \(lockManager.biometryLabel) is required on launch or when returning from background after the selected delay."
-                )
-            )
-        }
-
-        Section {
-            Toggle(isOn: Binding(
-                get: { store.iCloudSyncEnabled },
-                set: {
-                    AppleHaptics.selection()
-                    store.setICloudSyncEnabled($0)
-                }
-            )) {
-                settingsLabel(String(localized: "system.sync.icloud_keychain", defaultValue: "iCloud Keychain Sync"), icon: "icloud.and.arrow.up.fill", tint: .teal)
-            }
-
-            if store.iCloudSyncEnabled {
-                Button {
-                    AppleHaptics.light()
-                    store.syncProfilesFromICloud(silent: false)
-                } label: {
-                    HStack {
-                        settingsLabel(String(localized: "system.sync.merge_cloud", defaultValue: "Merge Cloud Profiles Now"), icon: "arrow.triangle.2.circlepath", tint: .blue)
-                        Spacer()
-                    }
-                }
-            }
-
-            Button {
-                AppleHaptics.light()
-                store.presentIconPackManagerSheet = true
-            } label: {
-                HStack {
-                    settingsLabel(String(localized: "system.sync.icon_packs", defaultValue: "Node Icon Packs"), icon: "photo.stack.fill", tint: .pink)
-                    Spacer()
-                    Text(
-                        store.iconPacks.isEmpty
-                            ? String(localized: "system.sync.import_json", defaultValue: "Import JSON")
-                            : String(localized: "system.sync.icon_packs_count", defaultValue: "\(store.iconPacks.count) icon packs")
-                    )
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                    Image(systemName: "chevron.right")
-                        .font(.caption2.weight(.semibold))
-                        .foregroundStyle(.tertiary)
-                }
-            }
-
-            Button {
-                AppleHaptics.light()
-                store.reloadWidgetsNow()
-            } label: {
-                HStack {
-                    settingsLabel(String(localized: "system.sync.refresh_widgets", defaultValue: "Refresh Widgets"), icon: "square.grid.2x2.fill", tint: .purple)
-                    Spacer()
-                    Text("system.sync.shortcuts_count")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-        } header: {
-            Text("system.section.sync_integration")
-        } footer: {
-            Text("system.sync.footer")
-        }
-    }
-
-    // MARK: - 4. Users Management
-
-    @ViewBuilder
-    private var usersSection: some View {
-        Section {
-            if store.users.isEmpty {
-                ContentUnavailableView {
-                    Label("system.users.empty_title", systemImage: "person.2")
-                } description: {
-                    Text("system.users.empty_desc")
-                } actions: {
-                    Button("system.users.new_user") { showCreateUser = true }
-                        .buttonStyle(.borderedProminent)
-                }
-            } else {
-                ForEach(store.users) { user in
-                    let nc = nodeCountsByUserID[user.id] ?? 0
-                    let kc = keyCountsByUserID[user.id] ?? 0
-
-                    HStack(spacing: 12) {
-                        UserMonogramAvatar(name: user.primaryLabel, size: 36)
-
-                        VStack(alignment: .leading, spacing: 2) {
-                            HStack(spacing: 6) {
-                                Text(user.name)
-                                    .font(.body.weight(.semibold))
-                                Text("#\(user.id)")
-                                    .font(.caption2.monospaced())
-                                    .foregroundStyle(.secondary)
-                            }
-                            Text(
-                                String(localized: "system.users.created_at", defaultValue: "Created \(TimeDisplay.absolute(user.createdAt))")
-                                + (user.email.map { " · \($0)" } ?? "")
-                            )
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
+                    if let ver = ov?.version {
+                        let runtime = [ver.goVersion, ver.arch].compactMap { $0 }.joined(separator: " · ")
+                        if !runtime.isEmpty {
+                            Text(runtime)
+                                .font(SlackType.monoMicro)
+                                .foregroundStyle(SlackWater.navySubtext)
                                 .lineLimit(1)
                         }
-
-                        Spacer()
-
-                        HStack(spacing: 5) {
-                            BadgePill(text: String(localized: "system.users.nodes_count", defaultValue: "\(nc) nodes"), tone: nc > 0 ? .accent : .neutral)
-                            #if os(macOS)
-                            BadgePill(text: String(localized: "system.users.keys_count", defaultValue: "\(kc) keys"), tone: .neutral)
-                            if store.capabilities.supportsUserRename {
-                                Button {
-                                    renamingUser = user
-                                } label: {
-                                    Image(systemName: "pencil")
-                                }
-                                .buttonStyle(.bordered)
-                                .controlSize(.small)
-                                .help("system.users.rename_user")
-                            }
-                            Button(role: .destructive) {
-                                deletingUser = user
-                            } label: {
-                                Image(systemName: "trash")
-                            }
-                            .buttonStyle(.bordered)
-                            .controlSize(.small)
-                            .help("system.users.delete_user")
-                            #endif
-                        }
                     }
-                    .padding(.vertical, 2)
-                    #if os(iOS)
-                    .swipeActions(edge: .trailing) {
-                        Button(role: .destructive) {
-                            deletingUser = user
-                        } label: {
-                            Label("common.delete", systemImage: "trash")
-                        }
-                        if store.capabilities.supportsUserRename {
-                            Button {
-                                renamingUser = user
-                            } label: {
-                                Label("common.rename", systemImage: "pencil")
-                            }
-                            .tint(.blue)
-                        }
-                    }
-                    .contextMenu {
-                        if store.capabilities.supportsUserRename {
-                            Button { renamingUser = user } label: {
-                                Label("system.users.rename_user", systemImage: "pencil")
-                            }
-                        }
-                        Button(role: .destructive) { deletingUser = user } label: {
-                            Label("system.users.delete_user", systemImage: "trash")
-                        }
-                    }
-                    #endif
                 }
             }
-        } header: {
-            HStack {
-                Text(String(localized: "system.users.section_header", defaultValue: "Users (\(store.users.count))"))
-                Spacer()
-                Button {
-                    AppleHaptics.light()
-                    showCreateUser = true
-                } label: {
-                    Label("common.new", systemImage: "plus")
-                        .font(.caption.weight(.medium))
-                        .textCase(nil)
-                }
+
+            MeshAvailabilityBar(
+                online: store.onlineNodeCount,
+                total: store.nodes.count,
+                healthy: ov == nil ? true : healthy,
+                height: 4.5,
+                onDarkSurface: true
+            )
+
+            if store.isLoading {
+                InlineActivityBar(tint: SlackWater.navyGlyph)
             }
-        } footer: {
-            #if os(iOS)
-            if !store.users.isEmpty {
-                Text("system.users.ios_footer")
+
+            Rectangle()
+                .fill(SlackWater.navyHairline)
+                .frame(height: 0.5)
+
+            // Navy Copyable Rows (Server URL + MagicDNS)
+            VStack(spacing: 11) {
+                navyCopyRow(
+                    title: String(localized: "system.overview.public_url", defaultValue: "Server URL"),
+                    icon: "link",
+                    value: serverURL.isEmpty ? unconfiguredText : serverURL,
+                    copyPayload: serverURL.isEmpty ? nil : serverURL,
+                    copyLabel: String(localized: "system.overview.copy_server_url", defaultValue: "Control Plane URL")
+                )
+
+                navyCopyRow(
+                    title: "MagicDNS",
+                    icon: "globe",
+                    value: domain,
+                    copyPayload: store.effectiveMagicDNSDomain,
+                    copyLabel: String(localized: "system.overview.copy_magicdns", defaultValue: "MagicDNS Domain")
+                )
             }
-            #endif
         }
+        .padding(16)
+        .slackNavySlab()
     }
 
-    // MARK: - Helpers
-
-    private func settingsLabel(_ title: String, icon: String, tint: Color) -> some View {
-        HStack(spacing: 11) {
-            SettingsIconBadge(systemImage: icon, tint: tint)
-            Text(title)
-                .foregroundStyle(.primary)
-        }
-    }
-
-    private func copyableSettingsRow(
+    private func navyCopyRow(
         title: String,
         icon: String,
-        tint: Color,
         value: String,
         copyPayload: String?,
         copyLabel: String
     ) -> some View {
         let isCopied = copiedKey == title
-        return HStack(spacing: 11) {
-            SettingsIconBadge(systemImage: icon, tint: tint)
+        return HStack(spacing: 10) {
+            Image(systemName: icon)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(SlackWater.navyGlyph)
+                .frame(width: 20)
 
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: 1.5) {
                 Text(title)
-                    .font(.body)
-                    .foregroundStyle(.primary)
+                    .font(.system(size: 11.5, weight: .medium))
+                    .foregroundStyle(SlackWater.navySubtext)
                 Text(value)
-                    .font(.caption.monospaced())
-                    .foregroundStyle(isCopied ? .green : .secondary)
+                    .font(SlackType.monoCaption)
+                    .foregroundStyle(.white)
                     .lineLimit(1)
                     .truncationMode(.middle)
             }
@@ -661,17 +299,477 @@ struct SystemAndUsersView: View {
                     }
                 } label: {
                     Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(isCopied ? .green : .secondary)
+                        .font(.system(size: 12.5, weight: .semibold))
+                        .foregroundStyle(isCopied ? SlackWater.windChip : SlackWater.navyGlyph)
                         .contentTransition(.symbolEffect(.replace))
                         .frame(width: 30, height: 30)
-                        .background(isCopied ? Color.green.opacity(0.12) : AppleSurface.subtleFill, in: Circle())
+                        .background(Color.white.opacity(0.11), in: RoundedRectangle(cornerRadius: SlackRadius.button, style: .continuous))
                 }
                 .buttonStyle(.plain)
-                .animation(AppleMotion.snappy, value: isCopied)
             }
         }
-        .padding(.vertical, 2)
+    }
+
+    // MARK: - 2. AI Assistant Feature Banner (#EAF1F8)
+
+    private var aiAssistantBanner: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "sparkles")
+                .font(.system(size: 18, weight: .semibold))
+                .foregroundStyle(SlackWater.windViolet)
+                .frame(width: 24)
+
+            VStack(alignment: .leading, spacing: 2) {
+                Text("menu.ai_assistant")
+                    .font(.system(size: 15, weight: .semibold))
+                    .foregroundStyle(SlackWater.ink)
+                Text("system.ai.subtitle")
+                    .font(.system(size: 12.5))
+                    .foregroundStyle(SlackWater.secondary)
+                    .lineLimit(1)
+            }
+
+            Spacer(minLength: 8)
+
+            Button {
+                AppleHaptics.light()
+                #if os(iOS)
+                store.presentAssistantSheet = true
+                #else
+                store.activeSection = .assistant
+                #endif
+            } label: {
+                Text("common.open")
+            }
+            .buttonStyle(SlackPrimaryButtonStyle(compact: true))
+        }
+        .padding(.horizontal, 14)
+        .padding(.vertical, 13)
+        .slackBanner()
+    }
+
+    // MARK: - 3. Protocol & Capabilities Card
+
+    private var capabilitiesSectionCard: some View {
+        let caps = store.capabilities
+        let policyMode = store.overview?.config?.policyMode
+
+        return sectionCard(title: String(localized: "system.section.capabilities", defaultValue: "Protocol & Capabilities")) {
+            VStack(spacing: 0) {
+                HStack(spacing: 12) {
+                    SlackRowGlyph(systemImage: "antenna.radiowaves.left.and.right", color: SlackWater.secondary)
+                    Text("system.capabilities.api_protocol")
+                        .font(SlackType.row)
+                        .foregroundStyle(SlackWater.ink)
+                    Spacer()
+                    HStack(spacing: 4) {
+                        BadgePill(text: caps.preferredPrimaryAPI, tone: .accent, monospaced: true)
+                        if caps.supportsV2 { BadgePill(text: "v2", tone: .success, monospaced: true) }
+                        if caps.supportsV0 { BadgePill(text: "v0", tone: .accent, monospaced: true) }
+                    }
+                }
+                .padding(.horizontal, 16)
+                .frame(minHeight: SlackSpacing.rowHeight)
+
+                if let policyMode, !policyMode.isEmpty {
+                    SlackHairline(leadingInset: 52)
+                    HStack(spacing: 12) {
+                        SlackRowGlyph(systemImage: "shield.lefthalf.filled", color: SlackWater.secondary)
+                        Text("system.capabilities.acl_mode")
+                            .font(SlackType.row)
+                            .foregroundStyle(SlackWater.ink)
+                        Spacer()
+                        BadgePill(
+                            text: policyMode,
+                            tone: policyMode == "database" ? .success : .warning,
+                            monospaced: true
+                        )
+                    }
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: SlackSpacing.rowHeight)
+                }
+
+                SlackHairline(leadingInset: 16)
+                capabilityRow(String(localized: "system.capabilities.remote_update", defaultValue: "Remote Client Update"), enabled: caps.supportsRemoteClientUpdate)
+                SlackHairline(leadingInset: 16)
+                capabilityRow(String(localized: "system.capabilities.device_approval", defaultValue: "Device Authorization"), enabled: caps.supportsDeviceApproval)
+                SlackHairline(leadingInset: 16)
+                capabilityRow(String(localized: "system.capabilities.runtime_config", defaultValue: "Runtime Config Read"), enabled: caps.supportsConfigEndpoint)
+            }
+        }
+    }
+
+    private func capabilityRow(_ title: String, enabled: Bool) -> some View {
+        HStack {
+            Text(title)
+                .font(.system(size: 15))
+                .foregroundStyle(SlackWater.text)
+            Spacer()
+            HStack(spacing: 5) {
+                Image(systemName: enabled ? "checkmark.circle.fill" : "minus.circle")
+                    .font(.system(size: 13.5))
+                    .foregroundStyle(enabled ? SlackWater.healthyGreen : SlackWater.tertiary)
+                Text(
+                    enabled
+                        ? String(localized: "system.capabilities.supported", defaultValue: "Supported")
+                        : String(localized: "system.capabilities.not_enabled", defaultValue: "Not Enabled")
+                )
+                .font(.system(size: 13, weight: .medium))
+                .foregroundStyle(enabled ? SlackWater.ink : SlackWater.tertiary)
+            }
+        }
+        .padding(.horizontal, 16)
+        .frame(minHeight: SlackSpacing.rowHeight)
+    }
+
+    // MARK: - 4. Security Card
+
+    private var securitySectionCard: some View {
+        sectionCard(title: String(localized: "system.section.security", defaultValue: "Security")) {
+            VStack(spacing: 0) {
+                HStack(spacing: 12) {
+                    SlackRowGlyph(systemImage: lockManager.biometrySymbol, color: SlackWater.blue)
+                    Text(String(localized: "system.security.app_lock", defaultValue: "App Lock (\(lockManager.biometryLabel))"))
+                        .font(SlackType.row)
+                        .foregroundStyle(SlackWater.ink)
+                    Spacer()
+                    Toggle("", isOn: Binding(
+                        get: { lockManager.isLockEnabled },
+                        set: { next in
+                            AppleHaptics.selection()
+                            Task {
+                                let ok = await lockManager.setLockEnabled(next)
+                                if ok {
+                                    AppleHaptics.success()
+                                    store.showToast(
+                                        next
+                                            ? String(localized: "system.security.toast.enabled", defaultValue: "App Lock enabled")
+                                            : String(localized: "system.security.toast.disabled", defaultValue: "App Lock disabled"),
+                                        kind: .success
+                                    )
+                                } else if let err = lockManager.lastAuthError {
+                                    AppleHaptics.error()
+                                    store.showToast(err, kind: .error)
+                                }
+                            }
+                        }
+                    ))
+                    .labelsHidden()
+                    .tint(SlackWater.blue)
+                }
+                .padding(.horizontal, 16)
+                .frame(minHeight: SlackSpacing.rowHeight + 4)
+
+                if lockManager.isLockEnabled {
+                    SlackHairline(leadingInset: 52)
+                    HStack(spacing: 12) {
+                        SlackRowGlyph(systemImage: "timer", color: SlackWater.secondary)
+                        Text("system.security.relock_delay")
+                            .font(SlackType.row)
+                            .foregroundStyle(SlackWater.ink)
+                        Spacer()
+                        Picker("", selection: Binding(
+                            get: { lockManager.gracePeriod },
+                            set: {
+                                AppleHaptics.selection()
+                                lockManager.setGracePeriod($0)
+                            }
+                        )) {
+                            ForEach(LockGracePeriod.allCases) { opt in
+                                Text(opt.label).tag(opt)
+                            }
+                        }
+                        .labelsHidden()
+                        .tint(SlackWater.blue)
+                    }
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: SlackSpacing.rowHeight + 4)
+
+                    SlackHairline(leadingInset: 52)
+                    HStack(spacing: 12) {
+                        SlackRowGlyph(systemImage: "eye.slash", color: SlackWater.secondary)
+                        Text("system.security.privacy_blur")
+                            .font(SlackType.row)
+                            .foregroundStyle(SlackWater.ink)
+                        Spacer()
+                        Toggle("", isOn: Binding(
+                            get: { lockManager.privacyBlurEnabled },
+                            set: {
+                                AppleHaptics.selection()
+                                lockManager.setPrivacyBlurEnabled($0)
+                            }
+                        ))
+                        .labelsHidden()
+                        .tint(SlackWater.blue)
+                    }
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: SlackSpacing.rowHeight + 4)
+
+                    SlackHairline(leadingInset: 52)
+                    Button {
+                        AppleHaptics.medium()
+                        lockManager.lockNow()
+                    } label: {
+                        HStack(spacing: 12) {
+                            SlackRowGlyph(systemImage: "lock", color: SlackWater.nowRed)
+                            Text("menu.lock_now")
+                                .font(SlackType.row)
+                                .foregroundStyle(SlackWater.nowRed)
+                            Spacer()
+                        }
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: SlackSpacing.rowHeight + 4)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(SlackQuietButtonStyle())
+                }
+            }
+        }
+    }
+
+    // MARK: - 5. Sync & Ecosystem Card
+
+    private var syncSectionCard: some View {
+        sectionCard(title: String(localized: "system.section.sync_integration", defaultValue: "Sync & Integration")) {
+            VStack(spacing: 0) {
+                HStack(spacing: 12) {
+                    SlackRowGlyph(systemImage: "icloud.and.arrow.up", color: SlackWater.blue)
+                    Text("system.sync.icloud_keychain")
+                        .font(SlackType.row)
+                        .foregroundStyle(SlackWater.ink)
+                    Spacer()
+                    Toggle("", isOn: Binding(
+                        get: { store.iCloudSyncEnabled },
+                        set: {
+                            AppleHaptics.selection()
+                            store.setICloudSyncEnabled($0)
+                        }
+                    ))
+                    .labelsHidden()
+                    .tint(SlackWater.blue)
+                }
+                .padding(.horizontal, 16)
+                .frame(minHeight: SlackSpacing.rowHeight + 4)
+
+                if store.iCloudSyncEnabled {
+                    SlackHairline(leadingInset: 52)
+                    Button {
+                        AppleHaptics.light()
+                        store.syncProfilesFromICloud(silent: false)
+                    } label: {
+                        HStack(spacing: 12) {
+                            SlackRowGlyph(systemImage: "arrow.triangle.2.circlepath", color: SlackWater.secondary)
+                            Text("system.sync.merge_cloud")
+                                .font(SlackType.row)
+                                .foregroundStyle(SlackWater.ink)
+                            Spacer()
+                        }
+                        .padding(.horizontal, 16)
+                        .frame(minHeight: SlackSpacing.rowHeight + 4)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(SlackQuietButtonStyle())
+                }
+
+                SlackHairline(leadingInset: 52)
+                Button {
+                    AppleHaptics.light()
+                    store.presentIconPackManagerSheet = true
+                } label: {
+                    HStack(spacing: 12) {
+                        SlackRowGlyph(systemImage: "photo.stack", color: SlackWater.secondary)
+                        Text("system.sync.icon_packs")
+                            .font(SlackType.row)
+                            .foregroundStyle(SlackWater.ink)
+                        Spacer()
+                        Text(
+                            store.iconPacks.isEmpty
+                                ? String(localized: "system.sync.import_json", defaultValue: "Import JSON")
+                                : String(localized: "system.sync.icon_packs_count", defaultValue: "\(store.iconPacks.count) icon packs")
+                        )
+                        .font(.system(size: 13))
+                        .foregroundStyle(SlackWater.secondary)
+                        Image(systemName: "chevron.right")
+                            .font(.system(size: 11, weight: .semibold))
+                            .foregroundStyle(SlackWater.tertiary)
+                    }
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: SlackSpacing.rowHeight + 4)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(SlackQuietButtonStyle())
+
+                SlackHairline(leadingInset: 52)
+                Button {
+                    AppleHaptics.light()
+                    store.reloadWidgetsNow()
+                } label: {
+                    HStack(spacing: 12) {
+                        SlackRowGlyph(systemImage: "square.grid.2x2", color: SlackWater.secondary)
+                        Text("system.sync.refresh_widgets")
+                            .font(SlackType.row)
+                            .foregroundStyle(SlackWater.ink)
+                        Spacer()
+                        Text("system.sync.shortcuts_count")
+                            .font(.system(size: 13))
+                            .foregroundStyle(SlackWater.secondary)
+                    }
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: SlackSpacing.rowHeight + 4)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(SlackQuietButtonStyle())
+            }
+        }
+    }
+
+    // MARK: - 6. Users Management Card
+
+    private var usersSectionCard: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(String(localized: "system.users.section_header", defaultValue: "Users (\(store.users.count))"))
+                    .font(.system(size: 14, weight: .semibold))
+                    .foregroundStyle(SlackWater.secondary)
+                Spacer()
+                Button {
+                    AppleHaptics.light()
+                    showCreateUser = true
+                } label: {
+                    Label("common.new", systemImage: "plus")
+                        .font(.system(size: 13, weight: .semibold))
+                        .foregroundStyle(SlackWater.blue)
+                }
+                .buttonStyle(.plain)
+            }
+            .padding(.horizontal, 4)
+
+            if store.users.isEmpty {
+                ContentUnavailableView {
+                    Label("system.users.empty_title", systemImage: "person.2")
+                } description: {
+                    Text("system.users.empty_desc")
+                } actions: {
+                    Button("system.users.new_user") { showCreateUser = true }
+                        .buttonStyle(SlackPrimaryButtonStyle(compact: true))
+                }
+                .padding(.vertical, 24)
+                .frame(maxWidth: .infinity)
+                .slackCard()
+            } else {
+                VStack(spacing: 0) {
+                    ForEach(Array(store.users.enumerated()), id: \.element.id) { idx, user in
+                        let nc = nodeCountsByUserID[user.id] ?? 0
+                        let kc = keyCountsByUserID[user.id] ?? 0
+                        if idx > 0 { SlackHairline(leadingInset: 62) }
+
+                        HStack(spacing: 12) {
+                            UserMonogramAvatar(name: user.primaryLabel, size: 34)
+
+                            VStack(alignment: .leading, spacing: 2) {
+                                HStack(spacing: 6) {
+                                    Text(user.name)
+                                        .font(.system(size: 15.5, weight: .semibold))
+                                        .foregroundStyle(SlackWater.ink)
+                                    Text("#\(user.id)")
+                                        .font(SlackType.monoMicro)
+                                        .foregroundStyle(SlackWater.tertiary)
+                                }
+                                Text(
+                                    String(localized: "system.users.created_at", defaultValue: "Created \(TimeDisplay.absolute(user.createdAt))")
+                                    + (user.email.map { " · \($0)" } ?? "")
+                                )
+                                .font(.system(size: 12.5))
+                                .foregroundStyle(SlackWater.secondary)
+                                .lineLimit(1)
+                            }
+
+                            Spacer()
+
+                            HStack(spacing: 5) {
+                                BadgePill(text: String(localized: "system.users.nodes_count", defaultValue: "\(nc) nodes"), tone: nc > 0 ? .accent : .neutral)
+                                #if os(macOS)
+                                BadgePill(text: String(localized: "system.users.keys_count", defaultValue: "\(kc) keys"), tone: .neutral)
+                                if store.capabilities.supportsUserRename {
+                                    Button {
+                                        renamingUser = user
+                                    } label: {
+                                        Image(systemName: "pencil")
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .controlSize(.small)
+                                    .help("system.users.rename_user")
+                                }
+                                Button(role: .destructive) {
+                                    deletingUser = user
+                                } label: {
+                                    Image(systemName: "trash")
+                                }
+                                .buttonStyle(.bordered)
+                                .controlSize(.small)
+                                .help("system.users.delete_user")
+                                #endif
+                            }
+                        }
+                        .padding(.horizontal, 14)
+                        .padding(.vertical, 11)
+                        .contentShape(Rectangle())
+                        .contextMenu {
+                            if store.capabilities.supportsUserRename {
+                                Button { renamingUser = user } label: {
+                                    Label("system.users.rename_user", systemImage: "pencil")
+                                }
+                            }
+                            Button(role: .destructive) { deletingUser = user } label: {
+                                Label("system.users.delete_user", systemImage: "trash")
+                            }
+                        }
+                    }
+                }
+                .slackCard()
+            }
+        }
+    }
+
+    // MARK: - 7. About Card
+
+    private var aboutSectionCard: some View {
+        let version = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.6.0"
+        return NavigationLink {
+            TailMeshAboutView()
+        } label: {
+            HStack(spacing: 12) {
+                SlackRowGlyph(systemImage: "info.circle", color: SlackWater.blue)
+                Text("about.title")
+                    .font(SlackType.row)
+                    .foregroundStyle(SlackWater.ink)
+                Spacer()
+                Text("v\(version)")
+                    .font(SlackType.monoCaption)
+                    .foregroundStyle(SlackWater.secondary)
+                Image(systemName: "chevron.right")
+                    .font(.system(size: 11.5, weight: .semibold))
+                    .foregroundStyle(SlackWater.tertiary)
+            }
+            .padding(.horizontal, 16)
+            .frame(minHeight: SlackSpacing.rowHeight + 6)
+            .slackCard()
+        }
+        .buttonStyle(SlackQuietButtonStyle())
+    }
+
+    // MARK: - Helper
+
+    private func sectionCard<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(SlackWater.secondary)
+                .padding(.horizontal, 4)
+
+            content()
+                .slackCard()
+        }
     }
 }
 
@@ -710,12 +808,13 @@ private struct CreateUserSheet: View {
                     Section {
                         Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
                             .font(.caption)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(SlackWater.nowRed)
                     }
                 }
             }
             .formStyle(.grouped)
-            .scrollEdgeEffectStyle(.soft, for: .all)
+            .scrollContentBackground(.hidden)
+            .background(SlackWater.canvas.ignoresSafeArea())
             .navigationTitle("system.users.new_user")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -730,6 +829,7 @@ private struct CreateUserSheet: View {
                 }
             }
         }
+        .tint(SlackWater.blue)
         #if os(iOS)
         .presentationDragIndicator(.visible)
         .presentationDetents([.medium])
@@ -781,12 +881,13 @@ private struct RenameUserSheet: View {
                     Section {
                         Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
                             .font(.caption)
-                            .foregroundStyle(.red)
+                            .foregroundStyle(SlackWater.nowRed)
                     }
                 }
             }
             .formStyle(.grouped)
-            .scrollEdgeEffectStyle(.soft, for: .all)
+            .scrollContentBackground(.hidden)
+            .background(SlackWater.canvas.ignoresSafeArea())
             .navigationTitle(String(localized: "system.users.rename.title", defaultValue: "Rename User · \(user.name)"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -802,6 +903,7 @@ private struct RenameUserSheet: View {
             }
             .onAppear { newName = user.name }
         }
+        .tint(SlackWater.blue)
         #if os(iOS)
         .presentationDragIndicator(.visible)
         .presentationDetents([.medium])

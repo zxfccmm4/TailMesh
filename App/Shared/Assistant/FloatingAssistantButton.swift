@@ -1,9 +1,8 @@
 import AssistantKit
 import SwiftUI
 
-// MARK: - Native OS 26 Toolbar AI Button & Active Tab Bottom Accessory
+// MARK: - Slack Water Toolbar AI Button & Active Tab Bottom Accessory
 
-/// Clean native Liquid Glass toolbar button for launching the AI Assistant.
 struct AssistantToolbarButton: View {
     let assistant: AssistantManager
     let action: () -> Void
@@ -23,15 +22,11 @@ struct AssistantToolbarButton: View {
         } label: {
             Image(systemName: "sparkles")
                 .symbolEffect(.pulse.byLayer, isActive: isStreaming)
-                .foregroundStyle(
-                    isStreaming || hasBackgroundActivity
-                        ? AnyShapeStyle(AppleSurface.aiIridescentGradient)
-                        : AnyShapeStyle(.primary)
-                )
+                .foregroundStyle(isStreaming || hasBackgroundActivity ? SlackWater.windViolet : SlackWater.blue)
                 .overlay(alignment: .topTrailing) {
                     if isStreaming || hasBackgroundActivity {
                         Circle()
-                            .fill(isStreaming ? Color.purple : Color.orange)
+                            .fill(isStreaming ? SlackWater.nowRed : SlackWater.sunAmber)
                             .frame(width: 6.5, height: 6.5)
                             .offset(x: 3, y: -2)
                     }
@@ -45,8 +40,6 @@ struct AssistantToolbarButton: View {
     }
 }
 
-/// Compact native iOS 26 `tabViewBottomAccessory` strip displayed only while AI is actively streaming
-/// or completing background tasks, mirroring Apple Music's iOS 26 bottom accessory ergonomics.
 struct AssistantTabAccessoryView: View {
     let assistant: AssistantManager
     let onTap: () -> Void
@@ -61,13 +54,18 @@ struct AssistantTabAccessoryView: View {
             onTap()
         } label: {
             HStack(spacing: 10) {
-                AIIconBadge(size: 28)
-                    .symbolEffect(.pulse.byLayer, isActive: isStreaming)
+                SlackStatusCircle(
+                    systemImage: "sparkles",
+                    iconColor: SlackWater.windViolet,
+                    fillColor: SlackWater.blueTint,
+                    size: 28
+                )
+                .symbolEffect(.pulse.byLayer, isActive: isStreaming)
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text("menu.ai_assistant")
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(.primary)
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(SlackWater.ink)
                         .lineLimit(1)
                     Text(
                         isStreaming
@@ -75,7 +73,7 @@ struct AssistantTabAccessoryView: View {
                             : String(localized: "assistant.accessory.background_tasks", defaultValue: "\(assistant.backgroundActivityCount) active tasks")
                     )
                     .font(.caption2)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(SlackWater.secondary)
                     .lineLimit(1)
                 }
 
@@ -87,7 +85,7 @@ struct AssistantTabAccessoryView: View {
                 } else {
                     Image(systemName: "chevron.up")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(SlackWater.secondary)
                 }
             }
             .padding(.horizontal, 12)

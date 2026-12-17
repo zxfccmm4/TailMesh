@@ -37,7 +37,8 @@ struct RenameNodeSheet: View {
                 }
             }
             .formStyle(.grouped)
-            .scrollEdgeEffectStyle(.soft, for: .all)
+            .scrollContentBackground(.hidden)
+            .background(SlackWater.canvas.ignoresSafeArea())
             .navigationTitle(String(localized: "nodes.rename.title", defaultValue: "Rename · \(node.displayName)"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -111,25 +112,27 @@ struct ApproveRoutesSheet: View {
                                 }
                             )) {
                                 HStack(spacing: 10) {
-                                    SettingsIconBadge(
+                                    SlackRowGlyph(
                                         systemImage: isExit ? "globe" : "point.3.connected.trianglepath.dotted",
-                                        tint: enabled ? (isExit ? .blue : .green) : .gray,
-                                        size: 28
+                                        color: enabled ? SlackWater.blue : SlackWater.tertiary,
+                                        size: 16,
+                                        frameWidth: 22
                                     )
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(route)
-                                            .font(.body.monospaced().weight(.medium))
+                                            .font(SlackType.monoRow)
+                                            .foregroundStyle(SlackWater.ink)
                                         Text(
                                             isExit
                                                 ? String(localized: "nodes.routes.exit_desc", defaultValue: "Internet exit node route")
                                                 : String(localized: "nodes.routes.subnet_desc", defaultValue: "Subnet forwarding route")
                                         )
                                             .font(.caption2)
-                                            .foregroundStyle(.secondary)
+                                            .foregroundStyle(SlackWater.secondary)
                                     }
                                 }
                             }
-                            .tint(.green)
+                            .tint(SlackWater.blue)
                         }
                     }
                 } header: {
@@ -171,7 +174,8 @@ struct ApproveRoutesSheet: View {
             #if os(iOS)
             .listStyle(.insetGrouped)
             #endif
-            .scrollEdgeEffectStyle(.soft, for: .all)
+            .scrollContentBackground(.hidden)
+            .background(SlackWater.canvas.ignoresSafeArea())
             .navigationTitle("nodes.action.routes")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -256,7 +260,8 @@ struct EditTagsSheet: View {
                 }
             }
             .formStyle(.grouped)
-            .scrollEdgeEffectStyle(.soft, for: .all)
+            .scrollContentBackground(.hidden)
+            .background(SlackWater.canvas.ignoresSafeArea())
             .navigationTitle(String(localized: "nodes.tags.title", defaultValue: "Edit Tags · \(node.displayName)"))
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -360,7 +365,8 @@ struct NodeExpirySheet: View {
                 }
             }
             .formStyle(.grouped)
-            .scrollEdgeEffectStyle(.soft, for: .all)
+            .scrollContentBackground(.hidden)
+            .background(SlackWater.canvas.ignoresSafeArea())
             .animation(AppleMotion.snappy, value: mode)
             .navigationTitle("nodes.action.manage_expiry")
             #if os(iOS)

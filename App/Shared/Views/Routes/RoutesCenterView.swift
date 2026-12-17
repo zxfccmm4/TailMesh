@@ -21,9 +21,9 @@ enum RouteFilter: String, CaseIterable, Identifiable {
     var dotColor: Color? {
         switch self {
         case .all: return nil
-        case .pending: return .orange
-        case .approved: return .green
-        case .exitNodes: return .blue
+        case .pending: return SlackWater.sunAmber
+        case .approved: return SlackWater.healthyGreen
+        case .exitNodes: return SlackWater.blue
         }
     }
 }
@@ -69,7 +69,9 @@ struct RoutesCenterView: View {
             #endif
         }
         .navigationTitle("nav.tab.routes")
+        #if os(macOS)
         .navigationSubtitle(navigationSubtitleText)
+        #endif
         .searchable(text: $searchText, prompt: "routes.search.prompt")
         .sheet(isPresented: $showFullTopology) {
             FullScreenTopologySheet()
@@ -98,14 +100,6 @@ struct RoutesCenterView: View {
                     Label("routes.toolbar.fullscreen_topology", systemImage: "point.3.connected.trianglepath.dotted")
                 }
 
-                AssistantToolbarButton(assistant: assistantController.manager) {
-                    store.presentAssistantSheet = true
-                }
-            }
-
-            ToolbarSpacer(.fixed, placement: .topBarTrailing)
-
-            ToolbarItem(placement: .topBarTrailing) {
                 Button {
                     Task { await store.refreshAll(silent: false) }
                 } label: {
@@ -162,9 +156,9 @@ struct RoutesCenterView: View {
         }
     }
 
-    // MARK: - Actionable Pending Approval Callout
+    // MARK: - Slack Water Actionable Pending Approval Banner
 
-    private var pendingRoutesActionCard: some View {
+    private var pendingRoutesActionBanner: some View {
         let pendingSummary = store.routeEntries
             .filter(\.isPending)
             .prefix(2)
@@ -172,14 +166,18 @@ struct RoutesCenterView: View {
             .joined(separator: ", ")
 
         return HStack(spacing: 12) {
-            SettingsIconBadge(systemImage: "exclamationmark.triangle.fill", tint: .orange, size: 32)
+            Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundStyle(SlackWater.sunAmber)
+                .frame(width: 24)
             VStack(alignment: .leading, spacing: 2) {
                 Text(String(localized: "menubar.pending_routes_banner", defaultValue: "\(store.pendingRouteCount) pending routes"))
-                    .font(.subheadline.weight(.semibold))
+                    .font(.system(size: 14.5, weight: .semibold))
+                    .foregroundStyle(SlackWater.ink)
                 if !pendingSummary.isEmpty {
                     Text(pendingSummary)
-                        .font(.caption.monospaced())
-                        .foregroundStyle(.secondary)
+                        .font(SlackType.monoMicro)
+                        .foregroundStyle(SlackWater.secondary)
                         .lineLimit(1)
                 }
             }
@@ -188,44 +186,34 @@ struct RoutesCenterView: View {
                 AppleHaptics.success()
                 Task { await store.approveAllPendingRoutes() }
             }
-            .buttonStyle(.glassProminent)
-            .tint(.orange)
-            .controlSize(.small)
+            .buttonStyle(SlackPrimaryButtonStyle(compact: true))
             .disabled(store.isMutating)
         }
         .padding(.horizontal, 14)
-        .padding(.vertical, 11)
-        .tailMeshCard(cornerRadius: AppleRadius.card, tint: .orange)
+        .padding(.vertical, 12)
+        .slackBanner()
     }
 
-    // MARK: - iOS 26 Native InsetGrouped Layout (Sculpted Topology + Liquid Glass Filter Rail)
+    // MARK: - iOS Slack Water Layout (Warm Paper Canvas + Marine Topology Card + Crisp Route Table)
 
     #if os(iOS)
     private var iOSContent: some View {
         let approved = store.routeEntries.filter(\.isApproved).count
 
-        return List {
-            // 1. Sculpted Vector Topology Card (Zero background TimelineView)
-            Section {
+        return ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                // 1. Marine Topology Chart Card
                 RouteTopologyCard()
-                    .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 4, trailing: 0))
-                    .listRowBackground(Color.clear)
-            }
 
-            // 2. Actionable Pending Approval Banner (Only when pending routes exist)
-            if store.pendingRouteCount > 0 {
-                Section {
-                    pendingRoutesActionCard
-                        .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0))
-                        .listRowBackground(Color.clear)
+                // 2. Actionable Pending Approval Banner
+                if store.pendingRouteCount > 0 {
+                    pendingRoutesActionBanner
                 }
-            }
 
-            // 3. Liquid Glass Filter Rail
-            Section {
-                GlassFilterRail {
+                // 3. Flat Instrument Filter Rail
+                SlackFilterRail(spacing: 6) {
                     ForEach(RouteFilter.allCases) { item in
-                        AppleFilterChip(
+                        SlackFilterChip(
                             title: item.title,
                             count: count(for: item),
                             dotColor: item.dotColor,
@@ -235,12 +223,14 @@ struct RoutesCenterView: View {
                         }
                     }
                 }
-                .listRowInsets(EdgeInsets(top: 0, leading: 0, bottom: 0, trailing: 0))
-                .listRowBackground(Color.clear)
-            }
 
-            // 4. Clean Route Entries
-            Section {
+                // 4. Section Header
+                Text(String(localized: "routes.ios_section_header", defaultValue: "\(filter.title) (\(entries.count) · \(approved) active)"))
+                    .font(.system(size: 14.5, weight: .semibold))
+                    .foregroundStyle(SlackWater.text)
+                    .padding(.horizontal, 2)
+
+                // 5. Pure White 18pt Route Table Card
                 if entries.isEmpty {
                     ContentUnavailableView(
                         store.routeEntries.isEmpty
@@ -249,20 +239,27 @@ struct RoutesCenterView: View {
                         systemImage: "point.3.connected.trianglepath.dotted",
                         description: Text("routes.empty.ios_desc")
                     )
-                    .listRowBackground(Color.clear)
+                    .padding(.vertical, 28)
+                    .frame(maxWidth: .infinity)
+                    .slackCard()
                 } else {
-                    ForEach(entries) { entry in
-                        iOSRouteRow(entry)
+                    LazyVStack(spacing: 0) {
+                        ForEach(Array(entries.enumerated()), id: \.element.id) { idx, entry in
+                            if idx > 0 {
+                                SlackHairline(leadingInset: 36)
+                            }
+                            iOSRouteRow(entry)
+                        }
                     }
+                    .slackCard()
                 }
-            } header: {
-                Text(String(localized: "routes.ios_section_header", defaultValue: "\(filter.title) (\(entries.count) · \(approved) active)"))
             }
+            .padding(.horizontal, SlackSpacing.screenMargin)
+            .padding(.top, 10)
+            .padding(.bottom, 40)
         }
-        .listStyle(.insetGrouped)
-        .listSectionSpacing(.compact)
-        .scrollEdgeEffectStyle(.soft, for: .all)
-        .navigationBarTitleDisplayMode(.large)
+        .background(SlackWater.canvas.ignoresSafeArea())
+        .navigationBarTitleDisplayMode(.inline)
         .refreshable {
             await store.refreshAll(silent: true)
         }
@@ -270,16 +267,20 @@ struct RoutesCenterView: View {
 
     private func iOSRouteRow(_ entry: HSRouteEntry) -> some View {
         HStack(spacing: 12) {
-            SettingsIconBadge(
-                systemImage: entry.isExitRoute ? "globe" : "point.3.connected.trianglepath.dotted",
-                tint: entry.isPending ? .orange : (entry.isApproved ? (entry.isExitRoute ? .blue : .green) : .gray),
-                size: 34
+            SlackTriangleMarker(
+                direction: entry.isPending ? .down : .up,
+                color: entry.isPending
+                    ? SlackWater.lowRed
+                    : (entry.isApproved ? SlackWater.highBlue : SlackWater.tertiary),
+                size: 9
             )
+            .frame(width: 14)
 
-            VStack(alignment: .leading, spacing: 3.5) {
-                HStack(spacing: 5) {
+            VStack(alignment: .leading, spacing: 3) {
+                HStack(spacing: 6) {
                     Text(entry.prefix)
-                        .font(.subheadline.monospaced().weight(.semibold))
+                        .font(.system(size: 15, weight: .semibold, design: .monospaced).monospacedDigit())
+                        .foregroundStyle(SlackWater.ink)
                         .lineLimit(1)
                         .minimumScaleFactor(0.86)
                         .layoutPriority(1)
@@ -293,10 +294,10 @@ struct RoutesCenterView: View {
                 }
 
                 HStack(spacing: 6) {
-                    NodeStatusDot(status: entry.nodeOnline ? .online : .offline, size: 7)
+                    NodeStatusDot(status: entry.nodeOnline ? .online : .offline, size: 6.5)
                     Text("\(entry.nodeName) · \(entry.userLabel)")
-                        .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 13))
+                        .foregroundStyle(SlackWater.secondary)
                         .lineLimit(1)
                 }
             }
@@ -311,22 +312,22 @@ struct RoutesCenterView: View {
                 }
             ))
             .labelsHidden()
-            .tint(.green)
+            .tint(SlackWater.blue)
             .disabled(store.isMutating)
         }
-        .padding(.vertical, 4)
-        .swipeActions(edge: .leading, allowsFullSwipe: true) {
+        .padding(.horizontal, 14)
+        .padding(.vertical, 12)
+        .contextMenu {
             Button {
                 store.copyToClipboard(entry.prefix, label: entry.prefix)
             } label: {
                 Label("routes.action.copy_prefix", systemImage: "doc.on.doc")
             }
-            .tint(.blue)
         }
     }
     #endif
 
-    // MARK: - macOS 26 Tahoe Collapsible Topology + Liquid Glass Filter Bar + Table
+    // MARK: - macOS Collapsible Marine Topology + Filter Rail + Table
 
     #if os(macOS)
     private var macOSContent: some View {
@@ -342,16 +343,16 @@ struct RoutesCenterView: View {
             }
 
             if store.pendingRouteCount > 0 {
-                pendingRoutesActionCard
+                pendingRoutesActionBanner
                     .padding(.horizontal, 16)
                     .padding(.bottom, 8)
                     .transition(.opacity.combined(with: .move(edge: .top)))
             }
 
             HStack(spacing: 10) {
-                GlassFilterRail(spacing: 7) {
+                SlackFilterRail(spacing: 6) {
                     ForEach(RouteFilter.allCases) { item in
-                        AppleFilterChip(
+                        SlackFilterChip(
                             title: item.title,
                             count: count(for: item),
                             dotColor: item.dotColor,
@@ -366,13 +367,13 @@ struct RoutesCenterView: View {
 
                 Text(String(localized: "routes.ios_section_header", defaultValue: "\(filter.title) (\(entries.count) · \(approved) active)"))
                     .font(.caption.monospacedDigit().weight(.medium))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(SlackWater.secondary)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 9)
+            .background(SlackWater.canvas)
 
-            Divider()
-                .opacity(0.6)
+            SlackHairline()
 
             if entries.isEmpty {
                 ContentUnavailableView(
@@ -387,17 +388,19 @@ struct RoutesCenterView: View {
                     )
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
+                .background(SlackWater.canvas)
             } else {
                 Table(entries) {
                     TableColumn("routes.col.prefix") { entry in
                         HStack(spacing: 8) {
-                            SettingsIconBadge(
-                                systemImage: entry.isExitRoute ? "globe" : "point.3.connected.trianglepath.dotted",
-                                tint: entry.isPending ? .orange : (entry.isApproved ? (entry.isExitRoute ? .blue : .green) : .gray),
-                                size: 24
+                            SlackTriangleMarker(
+                                direction: entry.isPending ? .down : .up,
+                                color: entry.isPending ? SlackWater.lowRed : (entry.isApproved ? SlackWater.highBlue : SlackWater.tertiary),
+                                size: 8.5
                             )
                             Text(entry.prefix)
                                 .font(.body.monospaced().weight(.semibold))
+                                .foregroundStyle(SlackWater.ink)
                             if entry.isExitRoute {
                                 BadgePill(
                                     text: String(localized: "common.exit", defaultValue: "Exit"),
@@ -415,10 +418,11 @@ struct RoutesCenterView: View {
                             VStack(alignment: .leading, spacing: 1.5) {
                                 Text(entry.nodeName)
                                     .font(.callout.weight(.medium))
+                                    .foregroundStyle(SlackWater.ink)
                                 if let ip = entry.nodeIPv4 {
                                     Text(ip)
-                                        .font(.caption2.monospaced())
-                                        .foregroundStyle(.secondary)
+                                        .font(SlackType.monoMicro)
+                                        .foregroundStyle(SlackWater.secondary)
                                 }
                             }
                         }
@@ -428,7 +432,7 @@ struct RoutesCenterView: View {
                     TableColumn("nodes.col.user") { entry in
                         Text(entry.userLabel)
                             .font(.callout)
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(SlackWater.secondary)
                     }
                     .width(min: 80, ideal: 110)
 
@@ -452,12 +456,14 @@ struct RoutesCenterView: View {
                         .labelsHidden()
                         .toggleStyle(.switch)
                         .controlSize(.small)
+                        .tint(SlackWater.blue)
                         .disabled(store.isMutating)
                     }
                     .width(min: 72, ideal: 84)
                 }
             }
         }
+        .background(SlackWater.canvas)
         .animation(AppleMotion.smooth, value: store.pendingRouteCount)
     }
     #endif

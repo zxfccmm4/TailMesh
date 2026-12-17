@@ -130,6 +130,13 @@ final class AppStore {
         rebuildActiveClient()
         reloadSecretVault()
         #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--demo-onboarding") {
+            self.profiles = []
+            self.selectedServerID = nil
+            resetLoadedData()
+        } else if ProcessInfo.processInfo.arguments.contains("--demo-preview") {
+            seedDebugPreviewData()
+        }
         if let idx = ProcessInfo.processInfo.arguments.firstIndex(of: "--section"),
            ProcessInfo.processInfo.arguments.indices.contains(idx + 1),
            let target = AppSection(rawValue: ProcessInfo.processInfo.arguments[idx + 1].lowercased()) {
@@ -306,6 +313,12 @@ final class AppStore {
     // MARK: - Refresh & Auto Polling
 
     func bootstrap() async {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--demo-preview")
+            || ProcessInfo.processInfo.arguments.contains("--demo-onboarding") {
+            return
+        }
+        #endif
         guard selectedProfile != nil else { return }
         await hydrateFromSnapshot()
         await refreshAll(silent: true)
@@ -331,6 +344,11 @@ final class AppStore {
     }
 
     func refreshAll(silent: Bool = false) async {
+        #if DEBUG
+        if ProcessInfo.processInfo.arguments.contains("--demo-preview") {
+            return
+        }
+        #endif
         guard let profile = selectedProfile else { return }
         if activeClient == nil {
             rebuildActiveClient()
@@ -1109,4 +1127,212 @@ final class AppStore {
         isOfflineSnapshot = false
         lastUpdatedAt = nil
     }
+
+    #if DEBUG
+    private func seedDebugPreviewData() {
+        let now = Date()
+        let serverID = UUID()
+        let profile = ServerProfile(
+            id: serverID,
+            name: "Port Maren Mesh",
+            baseURLString: "https://hs.internal.example.net",
+            badgeColor: .blue
+        )
+        self.profiles = [profile]
+        self.selectedServerID = serverID
+
+        let opsUser = HSUser(id: "1", name: "steve", displayName: "Steve", email: "steve@example.net", createdAt: now.addingTimeInterval(-86400 * 120))
+        let infraUser = HSUser(id: "2", name: "infra", displayName: "Infra", createdAt: now.addingTimeInterval(-86400 * 90))
+        self.users = [opsUser, infraUser]
+
+        self.overview = HSServerOverview(
+            healthy: true,
+            databaseConnected: true,
+            version: HSVersionInfo(version: "v0.26.1", commit: "8a9bc75", goVersion: "go1.24.2", os: "linux", arch: "amd64"),
+            config: HSServerConfigSummary(
+                serverURL: "https://hs.internal.example.net",
+                baseDomain: "mesh.internal",
+                magicDNSEnabled: true,
+                policyMode: "database",
+                embeddedDERPEnabled: true
+            ),
+            capabilities: ServerCapabilities(
+                supportsV1: true,
+                supportsV2: true,
+                supportsV0: true,
+                supportsConfigEndpoint: true,
+                supportsRemoteClientUpdate: true,
+                supportsDeviceApproval: true,
+                supportsKeyExpiryToggle: true,
+                supportsOAuthClients: true,
+                supportsPolicyReload: false,
+                supportsUserRename: true
+            ),
+            checkedAt: now
+        )
+
+        self.nodes = [
+            HSNode(
+                id: "1",
+                name: "tokyo-edge-01",
+                givenName: "tokyo-edge-01",
+                user: infraUser,
+                ipAddresses: ["100.64.0.1", "fd7a:115c:a1e0::1"],
+                online: true,
+                lastSeen: now,
+                createdAt: now.addingTimeInterval(-86400 * 80),
+                registerMethod: .authKey,
+                machineKey: "mkey:8a9bc75d48b97b995fb0a",
+                nodeKey: "nodekey:3f21e88b09a1c442",
+                discoKey: "discokey:77ab91cc0422e",
+                approvedRoutes: ["0.0.0.0/0", "::/0", "10.20.0.0/16"],
+                availableRoutes: ["0.0.0.0/0", "::/0", "10.20.0.0/16"],
+                tags: ["tag:exit", "tag:prod"],
+                enrichment: HSNodeEnrichment(
+                    fqdn: "tokyo-edge-01.mesh.internal",
+                    os: "linux",
+                    distroName: "Debian",
+                    distroVersion: "12",
+                    clientVersion: "1.82.0",
+                    authorized: true,
+                    keyExpiryDisabled: true,
+                    sshEnabled: true,
+                    endpoints: ["203.0.113.14:41641"],
+                    derpLatencies: [
+                        HSDERPLatency(regionName: "Tokyo", latencyMs: 12.4, preferred: true),
+                        HSDERPLatency(regionName: "Hong Kong", latencyMs: 38.6, preferred: false),
+                        HSDERPLatency(regionName: "Singapore", latencyMs: 74.2, preferred: false)
+                    ]
+                )
+            ),
+            HSNode(
+                id: "2",
+                name: "home-router",
+                givenName: "home-router",
+                user: infraUser,
+                ipAddresses: ["100.64.0.2"],
+                online: true,
+                lastSeen: now,
+                createdAt: now.addingTimeInterval(-86400 * 64),
+                registerMethod: .authKey,
+                approvedRoutes: ["192.168.10.0/24"],
+                availableRoutes: ["192.168.10.0/24", "192.168.20.0/24"],
+                tags: ["tag:router"],
+                enrichment: HSNodeEnrichment(os: "linux", distroName: "OpenWrt", distroVersion: "24.10", clientVersion: "1.80.3")
+            ),
+            HSNode(
+                id: "3",
+                name: "macbook-pro",
+                givenName: "macbook-pro",
+                user: opsUser,
+                ipAddresses: ["100.64.0.8"],
+                online: true,
+                lastSeen: now,
+                createdAt: now.addingTimeInterval(-86400 * 42),
+                registerMethod: .cli,
+                tags: ["tag:workstation"],
+                enrichment: HSNodeEnrichment(os: "macos", clientVersion: "1.82.0")
+            ),
+            HSNode(
+                id: "4",
+                name: "nas-synology",
+                givenName: "nas-synology",
+                user: infraUser,
+                ipAddresses: ["100.64.0.11"],
+                online: true,
+                lastSeen: now,
+                createdAt: now.addingTimeInterval(-86400 * 50),
+                registerMethod: .authKey,
+                tags: ["tag:storage"],
+                enrichment: HSNodeEnrichment(os: "linux", distroName: "Synology DSM", clientVersion: "1.80.1")
+            ),
+            HSNode(
+                id: "5",
+                name: "sg-relay-02",
+                givenName: "sg-relay-02",
+                user: infraUser,
+                ipAddresses: ["100.64.0.14"],
+                online: true,
+                lastSeen: now,
+                createdAt: now.addingTimeInterval(-86400 * 30),
+                registerMethod: .authKey,
+                approvedRoutes: [],
+                availableRoutes: ["172.16.40.0/24"],
+                tags: ["tag:relay"],
+                enrichment: HSNodeEnrichment(os: "linux", distroName: "Ubuntu", distroVersion: "24.04", clientVersion: "1.82.0")
+            ),
+            HSNode(
+                id: "6",
+                name: "iphone-17-pro",
+                givenName: "iphone-17-pro",
+                user: opsUser,
+                ipAddresses: ["100.64.0.19"],
+                online: true,
+                lastSeen: now,
+                createdAt: now.addingTimeInterval(-86400 * 15),
+                registerMethod: .oidc,
+                enrichment: HSNodeEnrichment(os: "ios", clientVersion: "1.82.0")
+            ),
+            HSNode(
+                id: "7",
+                name: "build-runner-x86",
+                givenName: "build-runner-x86",
+                user: infraUser,
+                ipAddresses: ["100.64.0.24"],
+                online: false,
+                lastSeen: now.addingTimeInterval(-3600 * 5),
+                createdAt: now.addingTimeInterval(-86400 * 28),
+                registerMethod: .authKey,
+                enrichment: HSNodeEnrichment(os: "linux", distroName: "Debian", distroVersion: "12", clientVersion: "1.78.1")
+            )
+        ]
+
+        self.latencies = [
+            "100.64.0.1": .measured(21.4),
+            "100.64.0.2": .measured(8.2),
+            "100.64.0.8": .measured(14.6),
+            "100.64.0.11": .measured(11.3),
+            "100.64.0.14": .measured(68.0),
+            "100.64.0.19": .measured(31.8)
+        ]
+
+        self.preAuthKeys = [
+            HSPreAuthKey(id: "14", user: infraUser, key: "hskey-auth-k92a1f88b3d4e109", reusable: true, ephemeral: false, used: false, expiration: now.addingTimeInterval(86400 * 28), createdAt: now.addingTimeInterval(-86400 * 2), aclTags: ["tag:router"]),
+            HSPreAuthKey(id: "13", user: opsUser, key: "hskey-auth-p44c8e21a091f72b", reusable: false, ephemeral: true, used: true, expiration: now.addingTimeInterval(86400 * 7), createdAt: now.addingTimeInterval(-86400 * 5), aclTags: ["tag:workstation"]),
+            HSPreAuthKey(id: "11", user: infraUser, key: "hskey-auth-m18d4a77c502e3a1", reusable: false, ephemeral: false, used: false, expiration: now.addingTimeInterval(-86400 * 3), createdAt: now.addingTimeInterval(-86400 * 33), aclTags: ["tag:exit"])
+        ]
+
+        self.apiKeys = [
+            HSAPIKey(id: "5", prefix: "hskey-api-9f81c2e4", expiration: now.addingTimeInterval(86400 * 76), createdAt: now.addingTimeInterval(-86400 * 14)),
+            HSAPIKey(id: "3", prefix: "hskey-api-4b10a7d9", expiration: now.addingTimeInterval(-86400 * 5), createdAt: now.addingTimeInterval(-86400 * 95))
+        ]
+
+        self.currentPolicy = HSPolicy(
+            policy: """
+            // Headscale HuJSON ACL Policy
+            {
+              "tagOwners": {
+                "tag:router": ["infra"],
+                "tag:exit": ["infra"],
+                "tag:workstation": ["steve"]
+              },
+              "acls": [
+                {
+                  "action": "accept",
+                  "src": ["steve", "tag:workstation"],
+                  "dst": ["*:*"]
+                },
+                {
+                  "action": "accept",
+                  "src": ["tag:router"],
+                  "dst": ["192.168.10.0/24:*", "10.20.0.0/16:*"]
+                }
+              ]
+            }
+            """,
+            updatedAt: now.addingTimeInterval(-3600 * 6)
+        )
+        self.lastUpdatedAt = now
+    }
+    #endif
 }

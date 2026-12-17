@@ -4,6 +4,17 @@ All notable changes to **TailMesh** are documented in this file.
 
 **English** · [简体中文](./CHANGELOG.zh-CN.md)
 
+## v0.6.0 - 2026-12-17
+
+### Features
+- **Complete Slack Water Marine-Instrument UI Redesign (`DESIGN.md`)**: Rebuilt every screen around a warm paper-white canvas (`#F4F4F1` / dark `#0B1118`), crisp pure-white 18pt hairline data cards, and a marine blue palette (`#2C86E0` / `#1D4FA6`), removing generic system-settings styling and rainbow icon tiles.
+- **Edge-to-Edge Live Telemetry Curve & 4-Part Strip**: Redesigned the iOS Nodes cover with a bold neutral online counter, 42pt blue-tint status circle, hairline-divided 4-metric strip (uptime, average latency, exit nodes, pending routes), and an edge-to-edge two-tone latency wave with a single white-ringed red live marker tucked beneath an overlapping 26pt data sheet.
+- **Signature Deep Navy Control-Plane Conditions Slab**: Introduced the `#0D3B63 → #092C4C` live-conditions slab across System & Users, the macOS sidebar, and the macOS menu bar popover with high-contrast white numerals, `#7CC4F4` line glyphs, one-tap Server URL / MagicDNS copy buttons, and a `#EAF1F8` AI Assistant banner.
+
+### Improvements
+- **Unified Craft Across Every Screen & Extension**: Redesigned Welcome Onboarding, Node Detail Inspector (hairline-split 4-action bar and crisp connection path), Routes Center & nautical-grid Topology Canvas, Credentials Hub (paper-track segmented control and directional status triangles), HuJSON Policy Editor, About, App Lock, macOS Menu Bar, and WidgetKit widgets.
+- **Balanced iOS Top Bar & Localization Sync**: Centered the server switcher in `.principal` and placed the AI Assistant button in `.topBarLeading` across compact tabs to eliminate title squeezing and toolbar overflow collapse, with synchronized 5-language `.xcstrings` entries.
+
 ## v0.5.0 - 2026-12-13
 
 ### Features

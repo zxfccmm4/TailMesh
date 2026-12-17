@@ -1,38 +1,36 @@
 import SwiftUI
 import HeadscaleKit
 
-// MARK: - Single-Point GPU-Native Control Plane Live Indicator
+// MARK: - Single-Point Control Plane Live Dot (Slack Water Crisp Indicator)
 
-/// Calm, layout-isolated status glyph powered by native GPU `.symbolEffect(.breathe.plain)`.
-/// Strictly reserved for single-point Control Plane headers (never inside scrolling list/table rows).
 struct ControlPlaneLiveDot: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     let color: Color
     var isActive: Bool = true
-    var size: CGFloat = 9
+    var size: CGFloat = 8
 
     var body: some View {
         ZStack {
             if isActive {
                 Circle()
-                    .fill(color.opacity(0.22))
-                    .frame(width: size * 1.9, height: size * 1.9)
+                    .fill(color.opacity(0.20))
+                    .frame(width: size * 1.85, height: size * 1.85)
             }
             Image(systemName: "circle.fill")
                 .font(.system(size: size))
                 .foregroundStyle(color)
                 .symbolEffect(.breathe.plain, options: .repeating, isActive: isActive && !reduceMotion)
         }
-        .frame(width: size * 1.9, height: size * 1.9)
+        .frame(width: size * 1.85, height: size * 1.85)
         .accessibilityHidden(true)
     }
 }
 
-// MARK: - Native Indeterminate Activity Strip (Zero TimelineView Overhead)
+// MARK: - Indeterminate Activity Strip (Marine Blue Hairline)
 
 struct InlineActivityBar: View {
-    var tint: Color = .accentColor
+    var tint: Color = SlackWater.blue
 
     var body: some View {
         ProgressView()
@@ -42,7 +40,7 @@ struct InlineActivityBar: View {
     }
 }
 
-// MARK: - Calm Vector Connection Line (Static at Rest, Native Symbol Effect While Probing)
+// MARK: - Calm Vector Connection Line (Marine Hairline Wire)
 
 struct ConnectionLinkLine: View {
     enum StateKind: Equatable {
@@ -58,11 +56,11 @@ struct ConnectionLinkLine: View {
 
     private var tint: Color {
         switch state {
-        case .idle: return .secondary.opacity(0.38)
-        case .active: return .green
-        case .probing: return .accentColor
-        case .warning: return .orange
-        case .failed: return .red
+        case .idle: return SlackWater.tertiary
+        case .active: return SlackWater.curve
+        case .probing: return SlackWater.blue
+        case .warning: return SlackWater.sunAmber
+        case .failed: return SlackWater.nowRed
         }
     }
 
@@ -75,15 +73,8 @@ struct ConnectionLinkLine: View {
                     p.addLine(to: CGPoint(x: max(3, geo.size.width - 3), y: midY))
                 }
 
-                if state == .active || state == .probing {
-                    path.stroke(
-                        tint.opacity(0.18),
-                        style: StrokeStyle(lineWidth: 5, lineCap: .round)
-                    )
-                }
-
                 path.stroke(
-                    tint.opacity(state == .active ? 0.72 : 0.45),
+                    tint.opacity(state == .active ? 0.85 : 0.55),
                     style: StrokeStyle(
                         lineWidth: 2,
                         lineCap: .round,
@@ -95,22 +86,19 @@ struct ConnectionLinkLine: View {
             if state == .probing {
                 Image(systemName: "dot.radiowaves.left.and.right")
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(Color.accentColor)
+                    .foregroundStyle(SlackWater.blue)
                     .symbolEffect(.variableColor.iterative, isActive: true)
                     .padding(.horizontal, 5)
                     .padding(.vertical, 2)
-                    .background(AppleSurface.cardBackground, in: Capsule())
+                    .background(SlackWater.surface, in: Capsule())
             } else if state == .active {
-                Circle()
-                    .fill(tint)
-                    .frame(width: 6, height: 6)
-                    .overlay(Circle().stroke(AppleSurface.cardBackground, lineWidth: 1.5))
+                SlackNowDot(coreSize: 6.5, ringWidth: 1.5, color: SlackWater.curve)
             } else if state == .failed {
                 Image(systemName: "xmark")
                     .font(.system(size: 8, weight: .bold))
-                    .foregroundStyle(.red)
+                    .foregroundStyle(SlackWater.nowRed)
                     .padding(3.5)
-                    .background(AppleSurface.cardBackground, in: Circle())
+                    .background(SlackWater.surface, in: Circle())
             }
         }
         .frame(height: 18)
@@ -157,10 +145,18 @@ struct ConnectionHandshakeCard: View {
 
     private var statusTint: Color {
         switch phase {
-        case .idle: return .secondary
-        case .probing: return .accentColor
-        case .connected: return .green
-        case .failed: return .red
+        case .idle: return SlackWater.secondary
+        case .probing: return SlackWater.blue
+        case .connected: return SlackWater.healthyGreen
+        case .failed: return SlackWater.nowRed
+        }
+    }
+
+    private var statusBadgeBackground: Color {
+        switch phase {
+        case .connected: return SlackWater.windChip.opacity(0.45)
+        case .failed: return SlackWater.lowRed.opacity(0.14)
+        case .idle, .probing: return SlackWater.controlFill
         }
     }
 
@@ -170,7 +166,7 @@ struct ConnectionHandshakeCard: View {
                 endpointGlyph(
                     symbol: currentDeviceSymbol,
                     label: String(localized: "connection.local_device", defaultValue: "This Device"),
-                    tint: .accentColor,
+                    tint: SlackWater.blue,
                     active: phase == .probing
                 )
 
@@ -183,7 +179,7 @@ struct ConnectionHandshakeCard: View {
                                 ? String(localized: "connection.interrupted", defaultValue: "Interrupted")
                                 : "HTTPS")
                     )
-                    .font(.caption2.monospaced().weight(.medium))
+                    .font(SlackType.monoMicro)
                     .foregroundStyle(statusTint)
                 }
                 .frame(maxWidth: .infinity)
@@ -216,15 +212,18 @@ struct ConnectionHandshakeCard: View {
                 .font(.caption.weight(.semibold))
 
                 Text(statusTitle)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(phase == .idle ? .secondary : statusTint)
+                    .font(.system(size: 12.5, weight: .medium))
+                    .foregroundStyle(phase == .idle ? SlackWater.secondary : SlackWater.ink)
                     .lineLimit(1)
             }
-            .padding(.horizontal, 11)
+            .padding(.horizontal, 10)
             .padding(.vertical, 5)
-            .background(statusTint.opacity(phase == .idle ? 0.08 : 0.12), in: Capsule())
+            .background(
+                statusBadgeBackground,
+                in: RoundedRectangle(cornerRadius: SlackRadius.chip, style: .continuous)
+            )
         }
-        .padding(.vertical, 8)
+        .padding(.vertical, 6)
         .animation(AppleMotion.smooth, value: phase)
     }
 
@@ -238,18 +237,17 @@ struct ConnectionHandshakeCard: View {
 
     private func endpointGlyph(symbol: String, label: String, tint: Color, active: Bool) -> some View {
         VStack(spacing: 6) {
-            let shape = RoundedRectangle(cornerRadius: 13, style: .continuous)
             Image(systemName: symbol)
-                .font(.body.weight(.semibold))
+                .font(.system(size: 18, weight: .medium))
                 .foregroundStyle(tint)
                 .symbolEffect(.pulse, isActive: active)
-                .frame(width: 44, height: 44)
-                .background(tint.opacity(0.12), in: shape)
-                .overlay(shape.strokeBorder(tint.opacity(0.24), lineWidth: 0.65))
+                .frame(width: 42, height: 42)
+                .background(SlackWater.blueTint, in: Circle())
+                .overlay(Circle().strokeBorder(SlackWater.hairline, lineWidth: 0.5))
 
             Text(label)
-                .font(.caption2.weight(.medium))
-                .foregroundStyle(.secondary)
+                .font(.system(size: 11.5, weight: .medium))
+                .foregroundStyle(SlackWater.secondary)
                 .lineLimit(1)
                 .frame(maxWidth: 92)
         }
@@ -288,12 +286,18 @@ struct NodeConnectionPathCard: View {
         HStack(spacing: 8) {
             // Control Plane
             VStack(spacing: 5) {
-                SettingsIconBadge(systemImage: "network", tint: .blue, size: 36)
+                SlackStatusCircle(
+                    systemImage: "network",
+                    iconColor: SlackWater.curve,
+                    fillColor: SlackWater.blueTint,
+                    size: 36
+                )
                 Text(serverName)
-                    .font(.caption2.weight(.medium))
-                    .foregroundStyle(.secondary)
+                    .font(.system(size: 11, weight: .medium))
+                    .foregroundStyle(SlackWater.secondary)
                     .lineLimit(1)
-                    .frame(maxWidth: 74)
+                    .minimumScaleFactor(0.82)
+                    .frame(maxWidth: 86)
             }
 
             // Control -> Node Link
@@ -302,8 +306,8 @@ struct NodeConnectionPathCard: View {
                     state: isProbing ? .probing : (node.online ? .active : (node.isExpired() ? .failed : .idle))
                 )
                 Text(linkCaption)
-                    .font(.caption2.monospacedDigit().weight(.medium))
-                    .foregroundStyle(node.online ? .secondary : .tertiary)
+                    .font(.system(size: 11, weight: .medium).monospacedDigit())
+                    .foregroundStyle(node.online ? SlackWater.ink : SlackWater.tertiary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
             }
@@ -315,19 +319,21 @@ struct NodeConnectionPathCard: View {
                     NodeIconAvatar(
                         node: node,
                         assignment: iconAssignment,
-                        size: 40
+                        size: 38
                     )
                     NodeStatusDot(
                         status: node.status(),
                         size: 9,
-                        ringColor: AppleSurface.cardBackground
+                        ringColor: SlackWater.surface
                     )
                     .offset(x: 2, y: 2)
                 }
                 Text(node.displayName)
-                    .font(.caption2.weight(.semibold))
+                    .font(.system(size: 11, weight: .semibold))
+                    .foregroundStyle(SlackWater.ink)
                     .lineLimit(1)
-                    .frame(maxWidth: 80)
+                    .minimumScaleFactor(0.82)
+                    .frame(maxWidth: 92)
             }
 
             // Optional Route Forwarding Branch
@@ -343,27 +349,29 @@ struct NodeConnectionPathCard: View {
                             ? String(localized: "connection.forwarding.pending", defaultValue: "Pending")
                             : String(localized: "connection.forwarding.active", defaultValue: "Forwarding")
                     )
-                    .font(.caption2.weight(.medium))
-                    .foregroundStyle(hasPendingOnly ? .orange : .secondary)
+                    .font(.system(size: 10.5, weight: .medium))
+                    .foregroundStyle(hasPendingOnly ? SlackWater.sunAmber : SlackWater.secondary)
                     .lineLimit(1)
                 }
-                .frame(maxWidth: 66)
+                .frame(maxWidth: 64)
 
                 VStack(spacing: 5) {
-                    SettingsIconBadge(
+                    SlackStatusCircle(
                         systemImage: node.isExitNode ? "globe" : "point.3.connected.trianglepath.dotted",
-                        tint: hasPendingOnly ? .orange : .teal,
+                        iconColor: hasPendingOnly ? SlackWater.sunAmber : SlackWater.curve,
+                        fillColor: hasPendingOnly ? SlackWater.sunAmber.opacity(0.16) : SlackWater.blueTint,
                         size: 36
                     )
                     Text(routeSummary)
-                        .font(.caption2.weight(.medium))
-                        .foregroundStyle(.secondary)
+                        .font(.system(size: 11, weight: .medium))
+                        .foregroundStyle(SlackWater.secondary)
                         .lineLimit(1)
-                        .frame(maxWidth: 74)
+                        .minimumScaleFactor(0.82)
+                        .frame(maxWidth: 86)
                 }
             }
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 4)
     }
 
     private var linkCaption: String {
@@ -382,110 +390,5 @@ struct NodeConnectionPathCard: View {
             return "\(derp.regionName) · \(String(format: "%.0fms", derp.latencyMs))"
         }
         return String(localized: "connection.mesh_online", defaultValue: "Mesh online")
-    }
-}
-
-// MARK: - Sculpted Apple Setup Mesh Emblem (Welcome Onboarding)
-
-struct MeshEmblemHero: View {
-    @Environment(\.colorScheme) private var colorScheme
-
-    private struct Satellite {
-        let angleDegrees: Double
-        let radiusFactor: CGFloat
-        let symbol: String
-        let tint: Color
-    }
-
-    private let satellites: [Satellite] = [
-        Satellite(angleDegrees: -140, radiusFactor: 0.80, symbol: "laptopcomputer", tint: .blue),
-        Satellite(angleDegrees: -32, radiusFactor: 0.82, symbol: "iphone", tint: .teal),
-        Satellite(angleDegrees: 34, radiusFactor: 0.80, symbol: "wifi.router", tint: .green),
-        Satellite(angleDegrees: 146, radiusFactor: 0.80, symbol: "server.rack", tint: .indigo)
-    ]
-
-    var body: some View {
-        GeometryReader { geo in
-            let center = CGPoint(x: geo.size.width / 2, y: geo.size.height / 2)
-            let maxRadius = min(geo.size.width, geo.size.height) * 0.44
-
-            ZStack {
-                // Soft ambient optical glow
-                Circle()
-                    .fill(
-                        RadialGradient(
-                            colors: [
-                                Color.pink.opacity(colorScheme == .dark ? 0.24 : 0.12),
-                                Color.accentColor.opacity(colorScheme == .dark ? 0.14 : 0.06),
-                                Color.clear
-                            ],
-                            center: .center,
-                            startRadius: 16,
-                            endRadius: maxRadius * 1.15
-                        )
-                    )
-                    .frame(width: maxRadius * 2.2, height: maxRadius * 2.2)
-                    .position(center)
-
-                Canvas { ctx, _ in
-                    for factor in [0.54, 0.80, 1.0] as [CGFloat] {
-                        let r = maxRadius * factor
-                        let rect = CGRect(x: center.x - r, y: center.y - r, width: r * 2, height: r * 2)
-                        ctx.stroke(
-                            Path(ellipseIn: rect),
-                            with: .color(Color.primary.opacity(colorScheme == .dark ? 0.09 : 0.06)),
-                            style: StrokeStyle(lineWidth: 1, dash: factor == 1.0 ? [3, 5] : [])
-                        )
-                    }
-
-                    for sat in satellites {
-                        let pt = position(for: sat, center: center, maxRadius: maxRadius)
-                        var path = Path()
-                        path.move(to: center)
-                        path.addLine(to: pt)
-                        ctx.stroke(path, with: .color(sat.tint.opacity(0.28)), style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
-                    }
-                }
-
-                ForEach(Array(satellites.enumerated()), id: \.offset) { _, sat in
-                    let pt = position(for: sat, center: center, maxRadius: maxRadius)
-                    Image(systemName: sat.symbol)
-                        .font(.subheadline.weight(.semibold))
-                        .foregroundStyle(sat.tint)
-                        .frame(width: 38, height: 38)
-                        .glassEffect(.regular, in: .circle)
-                        .shadow(color: .black.opacity(0.08), radius: 6, y: 2)
-                        .position(pt)
-                }
-
-                // Authentic TailMesh AppLogo centerpiece
-                Image("AppLogo")
-                    .resizable()
-                    .interpolation(.high)
-                    .scaledToFill()
-                    .frame(width: 78, height: 78)
-                    .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: 20, style: .continuous)
-                            .strokeBorder(
-                                LinearGradient(
-                                    colors: [.white.opacity(0.35), .white.opacity(0.08)],
-                                    startPoint: .topLeading,
-                                    endPoint: .bottomTrailing
-                                ),
-                                lineWidth: 1
-                            )
-                    }
-                    .shadow(color: .black.opacity(colorScheme == .dark ? 0.50 : 0.24), radius: 18, y: 8)
-                    .position(center)
-            }
-        }
-        .frame(width: 240, height: 240)
-    }
-
-    private func position(for sat: Satellite, center: CGPoint, maxRadius: CGFloat) -> CGPoint {
-        let rad = sat.angleDegrees * .pi / 180
-        let r = maxRadius * sat.radiusFactor
-        return CGPoint(x: center.x + cos(rad) * r, y: center.y + sin(rad) * r)
     }
 }
