@@ -4,7 +4,7 @@ import HeadscaleKit
 import UIKit
 #endif
 
-// MARK: - TailMesh About Screen (Slack Water Calm Editorial Paper Layout)
+// MARK: - TailMesh About Screen (Authentic Apple HIG Settings Style)
 
 struct TailMeshAboutView: View {
     @Environment(AppStore.self) private var store
@@ -15,11 +15,11 @@ struct TailMeshAboutView: View {
     @State private var copiedDiagnostics = false
 
     private var shortVersion: String {
-        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.6.0"
+        Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.7.0"
     }
 
     private var buildNumber: String {
-        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "7"
+        Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "8"
     }
 
     private var diagnosticsString: String {
@@ -40,8 +40,8 @@ struct TailMeshAboutView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: SlackSpacing.cardGap) {
-                // 1. Clean Emblem Header (Warm Paper Canvas, Zero Glow Blobs)
+            VStack(alignment: .leading, spacing: 20) {
+                // 1. Clean Centered App Icon Header
                 TailMeshAboutHeaderView(
                     shortVersion: shortVersion,
                     buildNumber: buildNumber,
@@ -55,14 +55,14 @@ struct TailMeshAboutView: View {
                 aboutCard(title: String(localized: "about.section.overview", defaultValue: "Overview")) {
                     VStack(alignment: .leading, spacing: 8) {
                         Text("about.overview.primary")
-                            .font(.system(size: 15))
-                            .foregroundStyle(SlackWater.ink)
+                            .font(.subheadline)
+                            .foregroundStyle(.primary)
                             .lineSpacing(3)
                             .fixedSize(horizontal: false, vertical: true)
 
                         Text("about.overview.secondary")
-                            .font(SlackType.meta)
-                            .foregroundStyle(SlackWater.secondary)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                             .lineSpacing(2)
                             .fixedSize(horizontal: false, vertical: true)
                     }
@@ -78,23 +78,23 @@ struct TailMeshAboutView: View {
                             showingWhatsNew = true
                         } label: {
                             HStack(spacing: 12) {
-                                SlackRowGlyph(systemImage: "sparkles", color: SlackWater.blue)
+                                AppleRowSymbol(systemImage: "sparkles", tint: .accentColor)
                                 Text("about.whats_new")
-                                    .font(SlackType.row)
-                                    .foregroundStyle(SlackWater.ink)
+                                    .font(.body)
+                                    .foregroundStyle(.primary)
                                 Spacer(minLength: 8)
                                 BadgePill(text: "v\(shortVersion)", tone: .accent, monospaced: true)
                                 Image(systemName: "chevron.right")
-                                    .font(.system(size: 11.5, weight: .semibold))
-                                    .foregroundStyle(SlackWater.tertiary)
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
                             }
                             .padding(.horizontal, 16)
-                            .frame(minHeight: SlackSpacing.rowHeight + 6)
+                            .frame(minHeight: 48)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(SlackQuietButtonStyle())
+                        .buttonStyle(.plain)
 
-                        SlackHairline(leadingInset: 52)
+                        AppleDivider(leadingInset: 52)
 
                         Button {
                             AppleHaptics.light()
@@ -104,19 +104,19 @@ struct TailMeshAboutView: View {
                             }
                         } label: {
                             HStack(spacing: 12) {
-                                SlackRowGlyph(
+                                AppleRowSymbol(
                                     systemImage: copiedDiagnostics ? "checkmark.circle.fill" : "cpu",
-                                    color: copiedDiagnostics ? SlackWater.healthyGreen : SlackWater.secondary
+                                    tint: copiedDiagnostics ? .green : .secondary
                                 )
                                 .contentTransition(.symbolEffect(.replace))
 
                                 VStack(alignment: .leading, spacing: 2) {
                                     Text("about.copy_diagnostics")
-                                        .font(SlackType.row)
-                                        .foregroundStyle(SlackWater.ink)
+                                        .font(.body)
+                                        .foregroundStyle(.primary)
                                     Text(diagnosticsString)
-                                        .font(SlackType.monoMicro)
-                                        .foregroundStyle(SlackWater.secondary)
+                                        .font(.caption2.monospaced())
+                                        .foregroundStyle(.secondary)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
 
@@ -125,18 +125,18 @@ struct TailMeshAboutView: View {
                                 if copiedDiagnostics {
                                     Text("common.copied")
                                         .font(.caption.weight(.semibold))
-                                        .foregroundStyle(SlackWater.healthyGreen)
+                                        .foregroundStyle(.green)
                                 } else {
                                     Image(systemName: "doc.on.doc")
-                                        .font(.system(size: 12.5, weight: .medium))
-                                        .foregroundStyle(SlackWater.blue)
+                                        .font(.footnote)
+                                        .foregroundStyle(Color.accentColor)
                                 }
                             }
                             .padding(.horizontal, 16)
                             .padding(.vertical, 12)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(SlackQuietButtonStyle())
+                        .buttonStyle(.plain)
                         .task(id: copiedDiagnostics) {
                             guard copiedDiagnostics else { return }
                             try? await Task.sleep(for: .seconds(1.6))
@@ -152,87 +152,87 @@ struct TailMeshAboutView: View {
                 aboutCard(title: String(localized: "about.section.capabilities", defaultValue: "Core Capabilities")) {
                     VStack(spacing: 0) {
                         ForEach(Array(TailMeshCapability.all.enumerated()), id: \.element.id) { idx, capability in
-                            if idx > 0 { SlackHairline(leadingInset: 52) }
+                            if idx > 0 { AppleDivider(leadingInset: 52) }
                             NavigationLink {
                                 TailMeshCapabilityDetailView(capability: capability)
                             } label: {
                                 HStack(spacing: 12) {
-                                    SlackRowGlyph(systemImage: capability.systemImage, color: SlackWater.blue)
+                                    AppleRowSymbol(systemImage: capability.systemImage, tint: .accentColor)
                                     VStack(alignment: .leading, spacing: 2) {
                                         Text(capability.title)
-                                            .font(.system(size: 15.5, weight: .medium))
-                                            .foregroundStyle(SlackWater.ink)
+                                            .font(.body.weight(.medium))
+                                            .foregroundStyle(.primary)
                                         Text(capability.subtitle)
-                                            .font(SlackType.meta)
-                                            .foregroundStyle(SlackWater.secondary)
+                                            .font(.footnote)
+                                            .foregroundStyle(.secondary)
                                             .lineLimit(2)
                                     }
                                     Spacer(minLength: 6)
                                     Image(systemName: "chevron.right")
-                                        .font(.system(size: 11.5, weight: .semibold))
-                                        .foregroundStyle(SlackWater.tertiary)
+                                        .font(.caption.weight(.semibold))
+                                        .foregroundStyle(.tertiary)
                                 }
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 12)
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(SlackQuietButtonStyle())
+                            .buttonStyle(.plain)
                         }
                     }
                 }
 
-                // 5. Special Thanks & Open Source
+                // 5. Acknowledgements Card
                 aboutCard(title: String(localized: "about.section.acknowledgements", defaultValue: "Acknowledgements")) {
                     VStack(spacing: 0) {
                         ForEach(Array(TailMeshLinkItem.acknowledgements.enumerated()), id: \.element.id) { idx, link in
-                            if idx > 0 { SlackHairline(leadingInset: 52) }
+                            if idx > 0 { AppleDivider(leadingInset: 52) }
                             TailMeshAboutLinkRow(link: link)
                         }
                     }
                 }
 
-                // 6. Legal & Privacy
+                // 6. Legal & Privacy Card
                 aboutCard(title: String(localized: "about.section.legal_privacy", defaultValue: "Legal & Privacy")) {
                     VStack(spacing: 0) {
                         NavigationLink {
                             TailMeshPrivacyPolicyView()
                         } label: {
                             HStack(spacing: 12) {
-                                SlackRowGlyph(systemImage: "hand.raised", color: SlackWater.secondary)
+                                AppleRowSymbol(systemImage: "hand.raised", tint: .secondary)
                                 Text("about.privacy_policy")
-                                    .font(SlackType.row)
-                                    .foregroundStyle(SlackWater.ink)
+                                    .font(.body)
+                                    .foregroundStyle(.primary)
                                 Spacer()
                                 Image(systemName: "chevron.right")
-                                    .font(.system(size: 11.5, weight: .semibold))
-                                    .foregroundStyle(SlackWater.tertiary)
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
                             }
                             .padding(.horizontal, 16)
-                            .frame(minHeight: SlackSpacing.rowHeight + 6)
+                            .frame(minHeight: 48)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(SlackQuietButtonStyle())
+                        .buttonStyle(.plain)
 
-                        SlackHairline(leadingInset: 52)
+                        AppleDivider(leadingInset: 52)
 
                         NavigationLink {
                             TailMeshLicenseView()
                         } label: {
                             HStack(spacing: 12) {
-                                SlackRowGlyph(systemImage: "doc.text", color: SlackWater.secondary)
+                                AppleRowSymbol(systemImage: "doc.text", tint: .secondary)
                                 Text("about.license_mit")
-                                    .font(SlackType.row)
-                                    .foregroundStyle(SlackWater.ink)
+                                    .font(.body)
+                                    .foregroundStyle(.primary)
                                 Spacer()
                                 Image(systemName: "chevron.right")
-                                    .font(.system(size: 11.5, weight: .semibold))
-                                    .foregroundStyle(SlackWater.tertiary)
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
                             }
                             .padding(.horizontal, 16)
-                            .frame(minHeight: SlackSpacing.rowHeight + 6)
+                            .frame(minHeight: 48)
                             .contentShape(Rectangle())
                         }
-                        .buttonStyle(SlackQuietButtonStyle())
+                        .buttonStyle(.plain)
                     }
                 }
 
@@ -244,10 +244,10 @@ struct TailMeshAboutView: View {
                     } label: {
                         HStack(spacing: 5) {
                             Image(systemName: "heart.fill")
-                                .foregroundStyle(SlackWater.nowRed)
+                                .foregroundStyle(.pink)
                                 .symbolEffect(.bounce, value: reduceMotion ? 0 : loveCount)
                             Text("Made with love for Headscale & Apple")
-                                .foregroundStyle(SlackWater.secondary)
+                                .foregroundStyle(.secondary)
                         }
                         .font(.footnote)
                         .frame(maxWidth: .infinity)
@@ -256,17 +256,17 @@ struct TailMeshAboutView: View {
 
                     Text("© 2026 TailMesh · xyz.2020713.headscale")
                         .font(.caption2)
-                        .foregroundStyle(SlackWater.tertiary)
+                        .foregroundStyle(.tertiary)
                 }
                 .padding(.top, 4)
             }
-            .padding(.horizontal, SlackSpacing.screenMargin)
+            .padding(.horizontal, 16)
             .padding(.top, 12)
             .padding(.bottom, 32)
             .frame(maxWidth: 740)
             .frame(maxWidth: .infinity)
         }
-        .background(SlackWater.canvas.ignoresSafeArea())
+        .background(AppleSurface.groupedBackground.ignoresSafeArea())
         .navigationTitle("about.title")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -280,17 +280,17 @@ struct TailMeshAboutView: View {
     private func aboutCard<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(SlackWater.secondary)
-                .padding(.horizontal, 4)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 6)
 
             content()
-                .slackCard()
+                .appleCard()
         }
     }
 }
 
-// MARK: - Clean Header View
+// MARK: - Clean Centered Header
 
 private struct TailMeshAboutHeaderView: View {
     let shortVersion: String
@@ -299,7 +299,7 @@ private struct TailMeshAboutHeaderView: View {
     let onCopy: (String, String) -> Void
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @ScaledMetric private var logoSize: CGFloat = 76
+    @ScaledMetric private var logoSize: CGFloat = 78
 
     @State private var iconTapCount = 0
     @State private var iconWiggling = false
@@ -334,11 +334,7 @@ private struct TailMeshAboutHeaderView: View {
                     .scaledToFill()
                     .frame(width: clampedLogo, height: clampedLogo)
                     .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-                            .strokeBorder(SlackWater.hairline, lineWidth: 0.5)
-                    }
-                    .shadow(color: Color.black.opacity(0.10), radius: 10, y: 4)
+                    .shadow(color: Color.black.opacity(0.12), radius: 12, y: 4)
                     .rotationEffect(.degrees(iconWiggling && !reduceMotion ? 8 : 0))
             }
             .buttonStyle(.plain)
@@ -353,12 +349,11 @@ private struct TailMeshAboutHeaderView: View {
 
             VStack(spacing: 3) {
                 Text("TailMesh")
-                    .font(.system(size: 24, weight: .semibold))
-                    .foregroundStyle(SlackWater.ink)
+                    .font(.title2.weight(.bold))
 
                 Text("about.header.subtitle")
-                    .font(SlackType.meta)
-                    .foregroundStyle(SlackWater.secondary)
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
             }
 
             Button {
@@ -366,26 +361,22 @@ private struct TailMeshAboutHeaderView: View {
             } label: {
                 HStack(spacing: 6) {
                     Text(String(localized: "about.header.version", defaultValue: "Version \(formattedVersion)"))
-                        .font(SlackType.monoCaption)
-                        .foregroundStyle(copiedVersion ? SlackWater.healthyGreen : SlackWater.text)
+                        .font(.caption.monospaced())
+                        .foregroundStyle(copiedVersion ? .green : .secondary)
 
                     Image(systemName: copiedVersion ? "checkmark" : "doc.on.doc")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(copiedVersion ? SlackWater.healthyGreen : SlackWater.blue)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(copiedVersion ? .green : Color.accentColor)
                         .contentTransition(.symbolEffect(.replace))
                 }
                 .padding(.horizontal, 12)
                 .padding(.vertical, 6)
                 .background(
-                    copiedVersion ? SlackWater.windChip.opacity(0.45) : SlackWater.surface,
-                    in: RoundedRectangle(cornerRadius: SlackRadius.button, style: .continuous)
-                )
-                .overlay(
-                    RoundedRectangle(cornerRadius: SlackRadius.button, style: .continuous)
-                        .strokeBorder(SlackWater.hairline, lineWidth: 0.5)
+                    copiedVersion ? Color.green.opacity(0.14) : AppleSurface.cardBackground,
+                    in: Capsule()
                 )
             }
-            .buttonStyle(SlackQuietButtonStyle())
+            .buttonStyle(.plain)
             .contextMenu {
                 Button { copyVersion() } label: {
                     Label("about.action.copy_version", systemImage: "doc.on.doc")
@@ -498,61 +489,58 @@ private struct TailMeshCapabilityDetailView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: SlackSpacing.cardGap) {
+            VStack(alignment: .leading, spacing: 20) {
                 HStack(spacing: 14) {
-                    SlackStatusCircle(systemImage: capability.systemImage, iconColor: SlackWater.blue, fillColor: SlackWater.blueTint, size: 48)
+                    AppleSymbolCircle(systemImage: capability.systemImage, tint: .accentColor, size: 48)
                     VStack(alignment: .leading, spacing: 3) {
                         Text(capability.title)
-                            .font(SlackType.cardTitle)
-                            .foregroundStyle(SlackWater.ink)
+                            .font(.headline)
                         Text(capability.subtitle)
-                            .font(SlackType.meta)
-                            .foregroundStyle(SlackWater.secondary)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                     }
                 }
                 .padding(.vertical, 4)
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text("about.cap.section.description")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(SlackWater.secondary)
-                        .padding(.horizontal, 4)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
                     Text(capability.detail)
-                        .font(.system(size: 15))
-                        .foregroundStyle(SlackWater.ink)
+                        .font(.subheadline)
                         .lineSpacing(3)
                         .padding(16)
                         .frame(maxWidth: .infinity, alignment: .leading)
-                        .slackCard()
+                        .appleCard()
                 }
 
                 VStack(alignment: .leading, spacing: 8) {
                     Text("about.cap.section.highlights")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(SlackWater.secondary)
-                        .padding(.horizontal, 4)
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 6)
                     VStack(spacing: 0) {
                         ForEach(Array(capability.highlights.enumerated()), id: \.offset) { idx, item in
-                            if idx > 0 { SlackHairline(leadingInset: 48) }
+                            if idx > 0 { AppleDivider(leadingInset: 48) }
                             HStack(alignment: .top, spacing: 12) {
                                 Image(systemName: "checkmark.circle.fill")
-                                    .font(.system(size: 15))
-                                    .foregroundStyle(SlackWater.blue)
+                                    .font(.subheadline)
+                                    .foregroundStyle(Color.accentColor)
                                     .padding(.top, 2)
                                 Text(item)
-                                    .font(.system(size: 15))
-                                    .foregroundStyle(SlackWater.ink)
+                                    .font(.subheadline)
                                 Spacer(minLength: 0)
                             }
                             .padding(14)
                         }
                     }
-                    .slackCard()
+                    .appleCard()
                 }
             }
             .padding(16)
         }
-        .background(SlackWater.canvas.ignoresSafeArea())
+        .background(AppleSurface.groupedBackground.ignoresSafeArea())
         .navigationTitle(capability.title)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -609,20 +597,20 @@ private struct TailMeshAboutLinkRow: View {
     var body: some View {
         Link(destination: link.url) {
             HStack(spacing: 12) {
-                SlackRowGlyph(systemImage: link.icon, color: SlackWater.secondary)
+                AppleRowSymbol(systemImage: link.icon, tint: .secondary)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(link.title)
-                        .font(.system(size: 15.5, weight: .medium))
-                        .foregroundStyle(SlackWater.ink)
+                        .font(.body.weight(.medium))
+                        .foregroundStyle(.primary)
                     Text(link.subtitle)
-                        .font(SlackType.meta)
-                        .foregroundStyle(SlackWater.secondary)
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
                         .lineLimit(2)
                 }
                 Spacer(minLength: 8)
                 Image(systemName: "arrow.up.right")
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(SlackWater.blue)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 12)
@@ -672,58 +660,64 @@ private struct TailMeshWhatsNewSheet: View {
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
+                VStack(alignment: .leading, spacing: 22) {
                     VStack(alignment: .leading, spacing: 4) {
                         Text("TailMesh v\(version)")
-                            .font(.system(size: 28, weight: .semibold))
-                            .foregroundStyle(SlackWater.ink)
+                            .font(.largeTitle.weight(.bold))
                         Text("about.whats_new.subtitle")
-                            .font(SlackType.meta)
-                            .foregroundStyle(SlackWater.secondary)
+                            .font(.subheadline)
+                            .foregroundStyle(.secondary)
                     }
                     .padding(.top, 8)
 
-                    VStack(spacing: 0) {
-                        ForEach(Array(items.enumerated()), id: \.element.id) { idx, item in
-                            if idx > 0 { SlackHairline(leadingInset: 50) }
+                    VStack(spacing: 18) {
+                        ForEach(items) { item in
                             HStack(alignment: .top, spacing: 14) {
-                                SlackRowGlyph(systemImage: item.icon, color: SlackWater.blue, size: 18, frameWidth: 24)
-                                    .padding(.top, 2)
+                                Image(systemName: item.icon)
+                                    .font(.title2)
+                                    .symbolRenderingMode(.hierarchical)
+                                    .foregroundStyle(Color.accentColor)
+                                    .frame(width: 32, alignment: .center)
                                 VStack(alignment: .leading, spacing: 3) {
                                     Text(item.title)
-                                        .font(.system(size: 15.5, weight: .semibold))
-                                        .foregroundStyle(SlackWater.ink)
+                                        .font(.headline)
                                     Text(item.summary)
-                                        .font(SlackType.meta)
-                                        .foregroundStyle(SlackWater.secondary)
+                                        .font(.subheadline)
+                                        .foregroundStyle(.secondary)
                                         .fixedSize(horizontal: false, vertical: true)
                                 }
                             }
-                            .padding(16)
                         }
                     }
-                    .slackCard()
-
-                    Button("about.whats_new.get_started") {
-                        dismiss()
-                    }
-                    .buttonStyle(SlackPrimaryButtonStyle())
-                    .frame(maxWidth: .infinity)
                 }
-                .padding(16)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 16)
             }
-            .background(SlackWater.canvas.ignoresSafeArea())
+            .safeAreaInset(edge: .bottom) {
+                Button {
+                    dismiss()
+                } label: {
+                    Text("about.whats_new.get_started")
+                        .font(.body.weight(.semibold))
+                        .frame(maxWidth: .infinity)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.borderedProminent)
+                .controlSize(.large)
+                .padding(.horizontal, 24)
+                .padding(.vertical, 14)
+                .background(.bar)
+            }
             .toolbar {
                 ToolbarItem(placement: .cancellationAction) {
                     Button("common.done") { dismiss() }
                 }
             }
         }
-        .tint(SlackWater.blue)
         #if os(iOS)
         .presentationDragIndicator(.visible)
         #elseif os(macOS)
-        .frame(minWidth: 460, minHeight: 440)
+        .frame(minWidth: 460, minHeight: 460)
         #endif
     }
 }
@@ -775,44 +769,42 @@ private struct TailMeshPrivacyPolicyView: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: SlackSpacing.cardGap) {
+            VStack(alignment: .leading, spacing: 20) {
                 HStack(spacing: 14) {
-                    SlackStatusCircle(systemImage: "hand.raised", iconColor: SlackWater.blue, fillColor: SlackWater.blueTint, size: 46)
+                    AppleSymbolCircle(systemImage: "hand.raised", tint: .accentColor, size: 46)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("about.privacy_policy")
-                            .font(SlackType.cardTitle)
-                            .foregroundStyle(SlackWater.ink)
+                            .font(.headline)
                         Text("about.privacy.subtitle")
-                            .font(SlackType.meta)
-                            .foregroundStyle(SlackWater.secondary)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
                     }
                 }
                 .padding(.vertical, 4)
 
                 VStack(spacing: 0) {
                     ForEach(Array(commitments.enumerated()), id: \.element.id) { idx, item in
-                        if idx > 0 { SlackHairline(leadingInset: 50) }
+                        if idx > 0 { AppleDivider(leadingInset: 50) }
                         HStack(alignment: .top, spacing: 14) {
-                            SlackRowGlyph(systemImage: item.icon, color: SlackWater.blue, size: 17, frameWidth: 22)
+                            AppleRowSymbol(systemImage: item.icon, tint: .accentColor, size: 17, width: 22)
                                 .padding(.top, 2)
                             VStack(alignment: .leading, spacing: 3) {
                                 Text(item.title)
-                                    .font(.system(size: 15, weight: .semibold))
-                                    .foregroundStyle(SlackWater.ink)
+                                    .font(.subheadline.weight(.semibold))
                                 Text(item.text)
-                                    .font(SlackType.meta)
-                                    .foregroundStyle(SlackWater.secondary)
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
                                     .lineSpacing(3)
                             }
                         }
                         .padding(15)
                     }
                 }
-                .slackCard()
+                .appleCard()
             }
             .padding(16)
         }
-        .background(SlackWater.canvas.ignoresSafeArea())
+        .background(AppleSurface.groupedBackground.ignoresSafeArea())
         .navigationTitle("about.privacy_policy")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
@@ -836,16 +828,16 @@ private struct TailMeshLicenseView: View {
     var body: some View {
         ScrollView {
             Text(mitText)
-                .font(SlackType.monoCaption)
-                .foregroundStyle(SlackWater.secondary)
+                .font(.caption.monospaced())
+                .foregroundStyle(.secondary)
                 .lineSpacing(3)
                 .textSelection(.enabled)
                 .padding(16)
                 .frame(maxWidth: .infinity, alignment: .leading)
-                .slackCard()
+                .appleCard()
                 .padding(16)
         }
-        .background(SlackWater.canvas.ignoresSafeArea())
+        .background(AppleSurface.groupedBackground.ignoresSafeArea())
         .navigationTitle("MIT License")
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)

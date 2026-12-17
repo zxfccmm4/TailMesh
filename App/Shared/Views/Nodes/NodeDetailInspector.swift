@@ -21,11 +21,11 @@ struct NodeDetailInspector: View {
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: SlackSpacing.cardGap) {
-                // 1. Clean Instrument Identity Header (Directly on Warm Paper Canvas)
+            VStack(alignment: .leading, spacing: 18) {
+                // 1. Centered Apple Contacts / Find My Identity Hero
                 heroHeader
 
-                // 2. Unified 4-Column Quick Action Strip (One White 18pt Card, Split by Hairlines)
+                // 2. 4-Button Apple Contacts Quick Action Row
                 quickActionDeck
 
                 // 3. Connection Path Card
@@ -38,10 +38,10 @@ struct NodeDetailInspector: View {
                         iconAssignment: store.nodeIconAssignment(for: node)
                     )
                     .padding(.horizontal, 14)
-                    .padding(.vertical, 12)
+                    .padding(.vertical, 10)
                 }
 
-                // 4. Network & Visual Routes / Tags Card
+                // 4. Network & Routes Card
                 sectionBlock(title: String(localized: "nodes.detail.section.network_routes", defaultValue: "Network & Routes")) {
                     VStack(spacing: 0) {
                         var hasPreceding = false
@@ -50,25 +50,25 @@ struct NodeDetailInspector: View {
                             copyableRow("IPv4", value: ipv4)
                         }
                         if let ipv6 = node.ipv6 {
-                            if hasPreceding { SlackHairline(leadingInset: 16) }
+                            if hasPreceding { AppleDivider(leadingInset: 16) }
                             let _ = (hasPreceding = true)
                             copyableRow("IPv6", value: ipv6)
                         }
                         if let fqdn = node.magicDNSName(baseDomain: store.effectiveMagicDNSDomain) {
-                            if hasPreceding { SlackHairline(leadingInset: 16) }
+                            if hasPreceding { AppleDivider(leadingInset: 16) }
                             let _ = (hasPreceding = true)
                             copyableRow("MagicDNS", value: fqdn)
                         }
 
-                        if hasPreceding { SlackHairline(leadingInset: 16) }
+                        if hasPreceding { AppleDivider(leadingInset: 16) }
                         approvedRoutesBlock
 
                         if !node.pendingRoutes.isEmpty {
-                            SlackHairline(leadingInset: 16)
+                            AppleDivider(leadingInset: 16)
                             pendingRoutesBlock
                         }
 
-                        SlackHairline(leadingInset: 16)
+                        AppleDivider(leadingInset: 16)
                         tagsBlock
                     }
                 }
@@ -78,19 +78,18 @@ struct NodeDetailInspector: View {
                     sectionBlock(title: String(localized: "nodes.detail.section.derp_endpoints", defaultValue: "DERP Relays & Endpoints")) {
                         VStack(spacing: 0) {
                             ForEach(Array(e.derpLatencies.prefix(5).enumerated()), id: \.element.regionName) { idx, derp in
-                                if idx > 0 { SlackHairline(leadingInset: 16) }
+                                if idx > 0 { AppleDivider(leadingInset: 16) }
                                 VStack(alignment: .leading, spacing: 6) {
                                     HStack(spacing: 6) {
                                         Text(derp.regionName)
-                                            .font(.system(size: 14.5, weight: derp.preferred ? .semibold : .regular))
-                                            .foregroundStyle(SlackWater.ink)
+                                            .font(.subheadline.weight(derp.preferred ? .semibold : .regular))
                                         if derp.preferred {
                                             BadgePill(text: String(localized: "nodes.detail.primary_relay", defaultValue: "Preferred"), tone: .accent)
                                         }
                                         Spacer()
                                         Text(String(format: "%.1f ms", derp.latencyMs))
-                                            .font(.system(size: 14.5, weight: .semibold).monospacedDigit())
-                                            .foregroundStyle(derp.latencyMs < 50 ? SlackWater.healthyGreen : (derp.latencyMs < 120 ? SlackWater.ink : SlackWater.lowRed))
+                                            .font(.callout.monospacedDigit().weight(.semibold))
+                                            .foregroundStyle(derp.latencyMs < 50 ? .green : (derp.latencyMs < 120 ? .primary : .orange))
                                     }
                                     LatencyQualityBar(latencyMs: derp.latencyMs)
                                 }
@@ -98,7 +97,7 @@ struct NodeDetailInspector: View {
                                 .padding(.vertical, 12)
                             }
                             ForEach(Array(e.endpoints.prefix(3).enumerated()), id: \.element) { idx, ep in
-                                if !e.derpLatencies.isEmpty || idx > 0 { SlackHairline(leadingInset: 16) }
+                                if !e.derpLatencies.isEmpty || idx > 0 { AppleDivider(leadingInset: 16) }
                                 copyableRow(String(localized: "nodes.field.direct_endpoint", defaultValue: "Direct Endpoint"), value: ep)
                             }
                         }
@@ -109,22 +108,22 @@ struct NodeDetailInspector: View {
                 sectionBlock(title: String(localized: "nodes.detail.section.basic_info", defaultValue: "Device Info")) {
                     VStack(spacing: 0) {
                         keyValueRow(String(localized: "nodes.field.id", defaultValue: "ID"), value: "#\(node.id)", monospaced: true)
-                        SlackHairline(leadingInset: 16)
+                        AppleDivider(leadingInset: 16)
                         keyValueRow(String(localized: "nodes.field.hostname", defaultValue: "Hostname"), value: node.name.isEmpty ? "—" : node.name, monospaced: true)
-                        SlackHairline(leadingInset: 16)
+                        AppleDivider(leadingInset: 16)
                         keyValueRow(String(localized: "nodes.field.owner_user", defaultValue: "User"), value: node.userLabel)
-                        SlackHairline(leadingInset: 16)
+                        AppleDivider(leadingInset: 16)
                         keyValueRow(String(localized: "nodes.field.register_method", defaultValue: "Registration"), value: node.registerMethod.localizedLabel)
-                        SlackHairline(leadingInset: 16)
+                        AppleDivider(leadingInset: 16)
                         keyValueRow(String(localized: "nodes.field.created_at", defaultValue: "Created"), value: TimeDisplay.absolute(node.createdAt))
-                        SlackHairline(leadingInset: 16)
+                        AppleDivider(leadingInset: 16)
                         keyValueRow(
                             String(localized: "nodes.field.last_seen", defaultValue: "Last Seen"),
                             value: node.online
                                 ? String(localized: "nodes.detail.currently_online", defaultValue: "Online now")
                                 : TimeDisplay.absolute(node.lastSeen)
                         )
-                        SlackHairline(leadingInset: 16)
+                        AppleDivider(leadingInset: 16)
                         keyValueRow(
                             String(localized: "nodes.field.expiry", defaultValue: "Expiry"),
                             value: node.enrichment?.keyExpiryDisabled == true || node.expiry == nil
@@ -140,14 +139,14 @@ struct NodeDetailInspector: View {
                         VStack(spacing: 0) {
                             if let osName = e.osDisplayName {
                                 keyValueRow(String(localized: "nodes.field.os", defaultValue: "OS"), value: osName)
-                                SlackHairline(leadingInset: 16)
+                                AppleDivider(leadingInset: 16)
                             }
                             if let ver = e.clientVersion {
                                 let suffix = e.updateAvailable
                                     ? String(localized: "nodes.detail.update_available_suffix", defaultValue: " (Update Available)")
                                     : ""
                                 keyValueRow(String(localized: "nodes.field.tailscale_version", defaultValue: "Client Version"), value: ver + suffix, monospaced: true)
-                                SlackHairline(leadingInset: 16)
+                                AppleDivider(leadingInset: 16)
                             }
                             keyValueRow(
                                 "Tailscale SSH",
@@ -156,11 +155,10 @@ struct NodeDetailInspector: View {
                                     : String(localized: "common.disabled", defaultValue: "Disabled")
                             )
                             if store.capabilities.supportsDeviceApproval {
-                                SlackHairline(leadingInset: 16)
+                                AppleDivider(leadingInset: 16)
                                 HStack {
                                     Text("nodes.field.device_authorized")
-                                        .font(SlackType.row)
-                                        .foregroundStyle(SlackWater.ink)
+                                        .font(.body)
                                     Spacer()
                                     Toggle("", isOn: Binding(
                                         get: { e.authorized },
@@ -170,7 +168,6 @@ struct NodeDetailInspector: View {
                                         }
                                     ))
                                     .labelsHidden()
-                                    .tint(SlackWater.blue)
                                 }
                                 .padding(.horizontal, 16)
                                 .padding(.vertical, 10)
@@ -185,12 +182,12 @@ struct NodeDetailInspector: View {
                         actionListRow(title: String(localized: "nodes.action.rename", defaultValue: "Rename Node"), icon: "pencil") {
                             onRename(node)
                         }
-                        SlackHairline(leadingInset: 48)
+                        AppleDivider(leadingInset: 50)
                         actionListRow(title: String(localized: "nodes.action.customize_icon", defaultValue: "Customize Icon"), icon: "sparkles.rectangle.stack") {
                             onCustomizeIcon(node)
                         }
                         if store.capabilities.supportsRemoteClientUpdate && node.online {
-                            SlackHairline(leadingInset: 48)
+                            AppleDivider(leadingInset: 50)
                             actionListRow(title: String(localized: "nodes.action.remote_update_client", defaultValue: "Update Client Remotely"), icon: "arrow.down.circle") {
                                 Task { await store.triggerClientUpdate(for: node) }
                             }
@@ -207,17 +204,17 @@ struct NodeDetailInspector: View {
                             copyableRow("Machine Key", value: node.machineKey)
                         }
                         if !node.nodeKey.isEmpty {
-                            if hasKey { SlackHairline(leadingInset: 16) }
+                            if hasKey { AppleDivider(leadingInset: 16) }
                             let _ = (hasKey = true)
                             copyableRow("Node Key", value: node.nodeKey)
                         }
                         if !node.discoKey.isEmpty {
-                            if hasKey { SlackHairline(leadingInset: 16) }
+                            if hasKey { AppleDivider(leadingInset: 16) }
                             let _ = (hasKey = true)
                             copyableRow("Disco Key", value: node.discoKey)
                         }
                         if let pk = node.preAuthKey {
-                            if hasKey { SlackHairline(leadingInset: 16) }
+                            if hasKey { AppleDivider(leadingInset: 16) }
                             let flags = [
                                 pk.reusable
                                     ? String(localized: "keys.flag.reusable", defaultValue: "Reusable")
@@ -240,26 +237,26 @@ struct NodeDetailInspector: View {
                 } label: {
                     HStack(spacing: 7) {
                         Spacer()
-                        Image(systemName: "trash")
-                            .font(.system(size: 14, weight: .semibold))
-                        Text("nodes.detail.delete_node")
-                            .font(.system(size: 15.5, weight: .semibold))
+                        Label("nodes.detail.delete_node", systemImage: "trash")
+                            .font(.body.weight(.medium))
                         Spacer()
                     }
-                    .foregroundStyle(SlackWater.nowRed)
+                    .foregroundStyle(.red)
                     .padding(.vertical, 14)
-                    .slackCard()
+                    .appleCard()
                 }
-                .buttonStyle(SlackQuietButtonStyle())
+                .buttonStyle(AppleCardButtonStyle(pressedScale: 0.98))
             }
-            .padding(.horizontal, SlackSpacing.screenMargin)
-            .padding(.top, 12)
-            .padding(.bottom, 32)
+            .padding(.horizontal, 16)
+            .padding(.top, 10)
+            .padding(.bottom, 36)
         }
-        .background(SlackWater.canvas.ignoresSafeArea())
+        .background(AppleSurface.groupedBackground.ignoresSafeArea())
+        .scrollEdgeEffectStyle(.soft, for: .all)
         .navigationTitle(node.displayName)
         #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
+        .toolbar(.hidden, for: .tabBar)
         .toolbar {
             ToolbarItem(placement: .topBarTrailing) {
                 Menu {
@@ -283,10 +280,10 @@ struct NodeDetailInspector: View {
         #endif
     }
 
-    // MARK: - Hero Header (Warm Paper Canvas, Zero Radial Glow)
+    // MARK: - Centered Apple Contacts Hero Header
 
     private var heroHeader: some View {
-        HStack(spacing: 14) {
+        VStack(spacing: 10) {
             Button {
                 AppleHaptics.light()
                 onCustomizeIcon(node)
@@ -295,24 +292,23 @@ struct NodeDetailInspector: View {
                     NodeIconAvatar(
                         node: node,
                         assignment: store.nodeIconAssignment(for: node),
-                        size: 56
+                        size: 72
                     )
                     NodeStatusDot(
                         status: node.status(),
-                        size: 13,
-                        ringColor: SlackWater.canvas
+                        size: 15,
+                        ringColor: AppleSurface.groupedBackground
                     )
                     .offset(x: 3, y: 3)
                 }
             }
-            .buttonStyle(SlackQuietButtonStyle())
+            .buttonStyle(AppleCardButtonStyle(pressedScale: 0.95))
             .accessibilityLabel("nodes.action.customize_icon")
 
-            VStack(alignment: .leading, spacing: 5) {
+            VStack(spacing: 6) {
                 HStack(spacing: 6) {
                     Text(node.displayName)
-                        .font(SlackType.section)
-                        .foregroundStyle(SlackWater.ink)
+                        .font(.title2.bold())
                         .lineLimit(1)
                     if node.isExitNode {
                         BadgePill(text: String(localized: "common.exit", defaultValue: "Exit"), tone: .accent, icon: "globe")
@@ -329,27 +325,25 @@ struct NodeDetailInspector: View {
                     LatencyBadge(
                         online: node.online,
                         result: currentLatency,
-                        isProbing: store.isProbingLatency,
-                        compactPlain: true
+                        isProbing: store.isProbingLatency
                     )
                 }
             }
-
-            Spacer(minLength: 0)
         }
+        .frame(maxWidth: .infinity)
         .padding(.vertical, 4)
     }
 
-    // MARK: - Unified 4-Action Instrument Bar
+    // MARK: - 4-Card Apple Contacts Quick Action Row
 
     private var quickActionDeck: some View {
-        HStack(spacing: 0) {
+        HStack(spacing: 10) {
             quickActionTile(
                 title: copiedPrimaryIP
                     ? String(localized: "common.copied", defaultValue: "Copied")
                     : String(localized: "common.copy_ip", defaultValue: "Copy IP"),
                 systemImage: copiedPrimaryIP ? "checkmark" : "doc.on.doc",
-                tint: copiedPrimaryIP ? SlackWater.healthyGreen : SlackWater.blue,
+                tint: copiedPrimaryIP ? .green : .accentColor,
                 disabled: node.ipv4 == nil
             ) {
                 if let ip = node.ipv4 {
@@ -363,12 +357,10 @@ struct NodeDetailInspector: View {
                 }
             }
 
-            SlackVerticalRule(height: 28)
-
             quickActionTile(
                 title: String(localized: "nav.tab.routes", defaultValue: "Routes"),
                 systemImage: "point.3.connected.trianglepath.dotted",
-                tint: node.pendingRoutes.isEmpty ? SlackWater.blue : SlackWater.sunAmber,
+                tint: node.pendingRoutes.isEmpty ? .accentColor : .orange,
                 badgeCount: node.pendingRoutes.count,
                 disabled: !node.hasAnyRoutes
             ) {
@@ -376,31 +368,25 @@ struct NodeDetailInspector: View {
                 onRoutes(node)
             }
 
-            SlackVerticalRule(height: 28)
-
             quickActionTile(
                 title: String(localized: "nodes.detail.quick.tags", defaultValue: "Tags"),
-                systemImage: "tag",
-                tint: SlackWater.blue,
+                systemImage: "tag.fill",
+                tint: .accentColor,
                 badgeCount: node.tags.count
             ) {
                 AppleHaptics.light()
                 onTags(node)
             }
 
-            SlackVerticalRule(height: 28)
-
             quickActionTile(
                 title: String(localized: "nodes.field.expiry", defaultValue: "Expiry"),
-                systemImage: "clock",
-                tint: SlackWater.blue
+                systemImage: "clock.fill",
+                tint: .accentColor
             ) {
                 AppleHaptics.light()
                 onExpiry(node)
             }
         }
-        .padding(.vertical, 8)
-        .slackCard()
     }
 
     private func quickActionTile(
@@ -412,11 +398,11 @@ struct NodeDetailInspector: View {
         action: @escaping () -> Void
     ) -> some View {
         Button(action: action) {
-            VStack(spacing: 5) {
+            VStack(spacing: 6) {
                 ZStack(alignment: .topTrailing) {
                     Image(systemName: systemImage)
-                        .font(.system(size: 17, weight: .medium))
-                        .foregroundStyle(disabled ? SlackWater.tertiary : tint)
+                        .font(.body.weight(.semibold))
+                        .foregroundStyle(disabled ? Color.secondary.opacity(0.4) : tint)
                         .contentTransition(.symbolEffect(.replace))
                         .frame(width: 26, height: 22)
 
@@ -432,14 +418,16 @@ struct NodeDetailInspector: View {
                 }
 
                 Text(title)
-                    .font(.system(size: 11.5, weight: .medium))
-                    .foregroundStyle(disabled ? SlackWater.tertiary : SlackWater.text)
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(disabled ? .tertiary : .primary)
                     .lineLimit(1)
             }
-            .frame(maxWidth: .infinity, minHeight: 46)
-            .contentShape(Rectangle())
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 12)
+            .appleCard(cornerRadius: 16)
+            .opacity(disabled ? 0.55 : 1.0)
         }
-        .buttonStyle(SlackQuietButtonStyle())
+        .buttonStyle(AppleCardButtonStyle(pressedScale: 0.96))
         .disabled(disabled)
     }
 
@@ -453,12 +441,12 @@ struct NodeDetailInspector: View {
                 VStack(alignment: .leading, spacing: 9) {
                     HStack {
                         Text("nodes.field.approved_routes")
-                            .font(.system(size: 14.5, weight: .medium))
-                            .foregroundStyle(SlackWater.text)
+                            .font(.subheadline)
+                            .foregroundStyle(.primary)
                         Spacer()
                         Text("\(node.approvedRoutes.count)")
-                            .font(.system(size: 13).monospacedDigit())
-                            .foregroundStyle(SlackWater.secondary)
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
                     }
                     FlowTagLayout(horizontalSpacing: 6, verticalSpacing: 6) {
                         ForEach(node.approvedRoutes, id: \.self) { route in
@@ -474,7 +462,7 @@ struct NodeDetailInspector: View {
                                     monospaced: true
                                 )
                             }
-                            .buttonStyle(SlackQuietButtonStyle())
+                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -488,14 +476,17 @@ struct NodeDetailInspector: View {
         VStack(alignment: .leading, spacing: 9) {
             HStack {
                 Text("nodes.field.pending_routes")
-                    .font(.system(size: 14.5, weight: .medium))
-                    .foregroundStyle(SlackWater.text)
+                    .font(.subheadline)
+                    .foregroundStyle(.primary)
                 Spacer()
                 Button("nav.tab.routes") {
                     AppleHaptics.light()
                     onRoutes(node)
                 }
-                .buttonStyle(SlackSecondaryButtonStyle(compact: true))
+                .font(.caption.weight(.semibold))
+                .buttonStyle(.bordered)
+                .tint(.orange)
+                .controlSize(.mini)
             }
             FlowTagLayout(horizontalSpacing: 6, verticalSpacing: 6) {
                 ForEach(node.pendingRoutes, id: \.self) { route in
@@ -515,12 +506,12 @@ struct NodeDetailInspector: View {
                 VStack(alignment: .leading, spacing: 9) {
                     HStack {
                         Text("nodes.field.acl_tags")
-                            .font(.system(size: 14.5, weight: .medium))
-                            .foregroundStyle(SlackWater.text)
+                            .font(.subheadline)
+                            .foregroundStyle(.primary)
                         Spacer()
                         Text("\(node.tags.count)")
-                            .font(.system(size: 13).monospacedDigit())
-                            .foregroundStyle(SlackWater.secondary)
+                            .font(.caption.monospacedDigit())
+                            .foregroundStyle(.secondary)
                     }
                     FlowTagLayout(horizontalSpacing: 6, verticalSpacing: 6) {
                         ForEach(node.tags, id: \.self) { tag in
@@ -528,9 +519,9 @@ struct NodeDetailInspector: View {
                                 AppleHaptics.light()
                                 store.copyToClipboard(tag, label: tag)
                             } label: {
-                                BadgePill(text: tag, tone: .accent, icon: "tag", monospaced: true)
+                                BadgePill(text: tag, tone: .accent, icon: "tag.fill", monospaced: true)
                             }
-                            .buttonStyle(SlackQuietButtonStyle())
+                            .buttonStyle(.plain)
                         }
                     }
                 }
@@ -545,30 +536,31 @@ struct NodeDetailInspector: View {
     private func sectionBlock<Content: View>(title: String, @ViewBuilder content: () -> Content) -> some View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
-                .font(.system(size: 14, weight: .semibold))
-                .foregroundStyle(SlackWater.secondary)
-                .padding(.horizontal, 4)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .textCase(.uppercase)
+                .padding(.horizontal, 12)
 
             content()
-                .slackCard()
+                .appleCard()
         }
     }
 
     private func keyValueRow(_ title: String, value: String, monospaced: Bool = false) -> some View {
         HStack(spacing: 12) {
             Text(title)
-                .font(.system(size: 15, weight: .regular))
-                .foregroundStyle(SlackWater.secondary)
+                .font(.body)
+                .foregroundStyle(.primary)
             Spacer(minLength: 8)
             Text(value)
-                .font(monospaced ? SlackType.monoCaption : .system(size: 15, weight: .medium))
-                .foregroundStyle(SlackWater.ink)
+                .font(monospaced ? .footnote.monospaced() : .body)
+                .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .truncationMode(.middle)
                 .multilineTextAlignment(.trailing)
         }
         .padding(.horizontal, 16)
-        .frame(minHeight: SlackSpacing.rowHeight)
+        .frame(minHeight: 44)
     }
 
     private func actionListRow(title: String, icon: String, action: @escaping () -> Void) -> some View {
@@ -577,28 +569,28 @@ struct NodeDetailInspector: View {
             action()
         } label: {
             HStack(spacing: 12) {
-                SlackRowGlyph(systemImage: icon, color: SlackWater.blue, size: 16, frameWidth: 20)
+                AppleRowSymbol(systemImage: icon, tint: .accentColor)
                 Text(title)
-                    .font(SlackType.row)
-                    .foregroundStyle(SlackWater.ink)
+                    .font(.body)
+                    .foregroundStyle(.primary)
                 Spacer()
                 Image(systemName: "chevron.right")
-                    .font(.system(size: 11.5, weight: .semibold))
-                    .foregroundStyle(SlackWater.tertiary)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.tertiary)
             }
             .padding(.horizontal, 16)
-            .frame(minHeight: SlackSpacing.rowHeight)
+            .frame(minHeight: 46)
             .contentShape(Rectangle())
         }
-        .buttonStyle(SlackQuietButtonStyle())
+        .buttonStyle(.plain)
     }
 
     private func copyableRow(_ title: String, value: String) -> some View {
         let isCopied = copiedField == "\(title):\(value)"
         return HStack(spacing: 10) {
             Text(title)
-                .font(.system(size: 15, weight: .regular))
-                .foregroundStyle(SlackWater.secondary)
+                .font(.body)
+                .foregroundStyle(.primary)
                 .layoutPriority(1)
             Spacer(minLength: 8)
             Button {
@@ -614,26 +606,26 @@ struct NodeDetailInspector: View {
             } label: {
                 HStack(spacing: 5) {
                     Text(value)
-                        .font(SlackType.monoCaption)
-                        .foregroundStyle(isCopied ? SlackWater.healthyGreen : SlackWater.ink)
+                        .font(.caption.monospaced())
                         .lineLimit(1)
                         .truncationMode(.middle)
                     Image(systemName: isCopied ? "checkmark" : "doc.on.doc")
-                        .font(.system(size: 10.5, weight: .semibold))
-                        .foregroundStyle(isCopied ? SlackWater.healthyGreen : SlackWater.blue)
+                        .font(.caption2.weight(.semibold))
+                        .foregroundStyle(isCopied ? .green : .secondary)
                         .contentTransition(.symbolEffect(.replace))
                 }
-                .padding(.horizontal, 8)
+                .padding(.horizontal, 8.5)
                 .padding(.vertical, 4)
                 .background(
-                    isCopied ? SlackWater.windChip.opacity(0.55) : SlackWater.controlFill,
-                    in: RoundedRectangle(cornerRadius: SlackRadius.chip, style: .continuous)
+                    isCopied ? Color.green.opacity(0.13) : AppleSurface.subtleFill,
+                    in: Capsule()
                 )
             }
             .buttonStyle(.plain)
+            .foregroundStyle(isCopied ? .green : .secondary)
             .animation(AppleMotion.snappy, value: isCopied)
         }
         .padding(.horizontal, 16)
-        .frame(minHeight: SlackSpacing.rowHeight)
+        .frame(minHeight: 44)
     }
 }

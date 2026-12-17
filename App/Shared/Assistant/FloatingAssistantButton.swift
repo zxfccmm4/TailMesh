@@ -1,7 +1,7 @@
 import AssistantKit
 import SwiftUI
 
-// MARK: - Slack Water Toolbar AI Button & Active Tab Bottom Accessory
+// MARK: - Apple Native Toolbar AI Button & Active Tab Bottom Accessory
 
 struct AssistantToolbarButton: View {
     let assistant: AssistantManager
@@ -22,11 +22,11 @@ struct AssistantToolbarButton: View {
         } label: {
             Image(systemName: "sparkles")
                 .symbolEffect(.pulse.byLayer, isActive: isStreaming)
-                .foregroundStyle(isStreaming || hasBackgroundActivity ? SlackWater.windViolet : SlackWater.blue)
+                .foregroundStyle(isStreaming || hasBackgroundActivity ? Color.indigo : Color.primary)
                 .overlay(alignment: .topTrailing) {
                     if isStreaming || hasBackgroundActivity {
                         Circle()
-                            .fill(isStreaming ? SlackWater.nowRed : SlackWater.sunAmber)
+                            .fill(isStreaming ? Color.indigo : Color.orange)
                             .frame(width: 6.5, height: 6.5)
                             .offset(x: 3, y: -2)
                     }
@@ -54,18 +54,17 @@ struct AssistantTabAccessoryView: View {
             onTap()
         } label: {
             HStack(spacing: 10) {
-                SlackStatusCircle(
+                AppleSymbolCircle(
                     systemImage: "sparkles",
-                    iconColor: SlackWater.windViolet,
-                    fillColor: SlackWater.blueTint,
+                    tint: .indigo,
                     size: 28
                 )
                 .symbolEffect(.pulse.byLayer, isActive: isStreaming)
 
                 VStack(alignment: .leading, spacing: 1) {
                     Text("menu.ai_assistant")
-                        .font(.system(size: 14, weight: .semibold))
-                        .foregroundStyle(SlackWater.ink)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
                         .lineLimit(1)
                     Text(
                         isStreaming
@@ -73,7 +72,7 @@ struct AssistantTabAccessoryView: View {
                             : String(localized: "assistant.accessory.background_tasks", defaultValue: "\(assistant.backgroundActivityCount) active tasks")
                     )
                     .font(.caption2)
-                    .foregroundStyle(SlackWater.secondary)
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
                 }
 
@@ -85,7 +84,7 @@ struct AssistantTabAccessoryView: View {
                 } else {
                     Image(systemName: "chevron.up")
                         .font(.caption.weight(.semibold))
-                        .foregroundStyle(SlackWater.secondary)
+                        .foregroundStyle(.secondary)
                 }
             }
             .padding(.horizontal, 12)

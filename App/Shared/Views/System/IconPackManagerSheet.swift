@@ -67,7 +67,8 @@ struct IconPackManagerSheet: View {
                             Spacer()
                         }
                     }
-                    .buttonStyle(SlackPrimaryButtonStyle())
+                    .buttonStyle(.borderedProminent)
+                    .controlSize(.large)
                     .disabled(isImporting || urlInput.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     .listRowBackground(Color.clear)
                     .listRowInsets(EdgeInsets(top: 6, leading: 0, bottom: 6, trailing: 0))
@@ -153,8 +154,6 @@ struct IconPackManagerSheet: View {
             .listStyle(.insetGrouped)
             .listSectionSpacing(.compact)
             #endif
-            .scrollContentBackground(.hidden)
-            .background(SlackWater.canvas.ignoresSafeArea())
             .navigationTitle("system.icon_packs.title")
             #if os(iOS)
             .navigationBarTitleDisplayMode(.inline)
@@ -191,7 +190,6 @@ struct IconPackManagerSheet: View {
                 Text("system.icon_packs.delete_confirm_message")
             }
         }
-        .tint(SlackWater.blue)
         #if os(iOS)
         .presentationDragIndicator(.visible)
         #elseif os(macOS)
@@ -411,7 +409,6 @@ private struct PasteIconPackJSONSheet: View {
                 }
             }
         }
-        .tint(SlackWater.blue)
         #if os(iOS)
         .presentationDragIndicator(.visible)
         #elseif os(macOS)

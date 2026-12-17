@@ -22,12 +22,8 @@ struct QRCodeView: View {
                     .scaledToFit()
                     .frame(width: size, height: size)
                     .padding(14)
-                    .background(Color.white, in: RoundedRectangle(cornerRadius: SlackRadius.banner, style: .continuous))
-                    .overlay(
-                        RoundedRectangle(cornerRadius: SlackRadius.banner, style: .continuous)
-                            .strokeBorder(SlackWater.hairline, lineWidth: 0.5)
-                    )
-                    .shadow(color: Color.black.opacity(0.07), radius: 10, y: 3)
+                    .background(.white, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .shadow(color: .black.opacity(0.06), radius: 10, y: 4)
             } else {
                 ContentUnavailableView("qr.generation_failed", systemImage: "qrcode")
                     .frame(width: size, height: size)

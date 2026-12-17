@@ -38,10 +38,10 @@ struct RootNavigationView: View {
                 if let toast = store.toast, !lockManager.isLocked {
                     ToastBannerView(toast: toast)
                         .padding(.bottom, 18)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
+                        .transition(.move(edge: .bottom).combined(with: .opacity).combined(with: .scale(scale: 0.96)))
                 }
             }
-            .animation(AppleMotion.snappy, value: store.toast?.id)
+            .animation(AppleMotion.bouncy, value: store.toast?.id)
 
             if lockManager.isLockEnabled && lockManager.privacyBlurEnabled && scenePhase != .active && !lockManager.isLocked {
                 PrivacyShieldView()
@@ -53,7 +53,6 @@ struct RootNavigationView: View {
                     .transition(.opacity)
             }
         }
-        .tint(SlackWater.blue)
         .animation(AppleMotion.smooth, value: lockManager.isLocked)
         .sheet(isPresented: $bindableStore.presentAddServerSheet) {
             ServerEditorSheet(editingProfile: nil)
@@ -118,7 +117,7 @@ struct RootNavigationView: View {
         }
     }
 
-    // MARK: - macOS & iPadOS NavigationSplitView
+    // MARK: - macOS 26 Tahoe & iPadOS 26 NavigationSplitView
 
     private var splitWorkspace: some View {
         NavigationSplitView {
@@ -140,9 +139,7 @@ struct RootNavigationView: View {
 
                 if let ov = store.overview {
                     Section("nav.sidebar.current_instance") {
-                        sidebarTelemetrySlab(overview: ov)
-                            .listRowInsets(EdgeInsets(top: 4, leading: 6, bottom: 4, trailing: 6))
-                            .listRowBackground(Color.clear)
+                        sidebarTelemetryCard(overview: ov)
                     }
                 }
             }
@@ -165,15 +162,14 @@ struct RootNavigationView: View {
                 offlineOrErrorBanner
                 sectionView(for: store.activeSection)
             }
-            .background(SlackWater.canvas.ignoresSafeArea())
         }
     }
 
-    private func sidebarTelemetrySlab(overview ov: HSServerOverview) -> some View {
-        VStack(alignment: .leading, spacing: 9) {
+    private func sidebarTelemetryCard(overview ov: HSServerOverview) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
             HStack(spacing: 7) {
                 ControlPlaneLiveDot(
-                    color: ov.healthy ? SlackWater.navyGlyph : SlackWater.nowRed,
+                    color: ov.healthy ? .green : .red,
                     isActive: ov.healthy,
                     size: 7
                 )
@@ -182,29 +178,27 @@ struct RootNavigationView: View {
                         ? String(localized: "nav.status.healthy", defaultValue: "Control plane healthy")
                         : String(localized: "nav.status.unhealthy", defaultValue: "Connection issue")
                 )
-                .font(.system(size: 12, weight: .semibold))
-                .foregroundStyle(.white)
+                .font(.caption.weight(.semibold))
                 .lineLimit(1)
                 Spacer(minLength: 4)
-                Text(ov.capabilities.generation.rawValue)
-                    .font(SlackType.monoMicro)
-                    .foregroundStyle(SlackWater.navyGlyph)
-                    .padding(.horizontal, 6)
-                    .padding(.vertical, 2)
-                    .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: SlackRadius.chip, style: .continuous))
+                BadgePill(
+                    text: ov.capabilities.generation.rawValue,
+                    tone: .accent,
+                    monospaced: true
+                )
             }
 
             VStack(alignment: .leading, spacing: 5) {
                 HStack(alignment: .firstTextBaseline) {
                     Text(String(localized: "menubar.online_ratio", defaultValue: "\(store.onlineNodeCount)/\(store.nodes.count) online"))
-                        .font(.system(size: 11.5, weight: .medium).monospacedDigit())
-                        .foregroundStyle(SlackWater.navySubtext)
+                        .font(.caption2.monospacedDigit().weight(.medium))
+                        .foregroundStyle(.secondary)
                         .contentTransition(.numericText())
                     Spacer()
                     if let ver = ov.version?.displayVersion {
                         Text(ver)
-                            .font(SlackType.monoMicro)
-                            .foregroundStyle(SlackWater.navyGlyph.opacity(0.85))
+                            .font(.caption2.monospaced())
+                            .foregroundStyle(.tertiary)
                             .lineLimit(1)
                     }
                 }
@@ -212,16 +206,14 @@ struct RootNavigationView: View {
                     online: store.onlineNodeCount,
                     total: store.nodes.count,
                     healthy: ov.healthy,
-                    height: 4,
-                    onDarkSurface: true
+                    height: 4.5
                 )
             }
         }
-        .padding(11)
-        .slackNavySlab(cornerRadius: 14)
+        .padding(.vertical, 4)
     }
 
-    // MARK: - iPhone Native TabView (Slack Water Tinted Chrome)
+    // MARK: - iPhone Native iOS 26 Liquid Glass TabView
 
     #if os(iOS)
     private var compactTabWorkspace: some View {
@@ -233,7 +225,6 @@ struct RootNavigationView: View {
                     NodesView()
                         .safeAreaInset(edge: .top, spacing: 0) { offlineOrErrorBanner }
                         .toolbar { compactServerToolbar }
-                        .toolbarBackground(SlackWater.canvas, for: .navigationBar)
                 }
             }
 
@@ -242,7 +233,6 @@ struct RootNavigationView: View {
                     RoutesCenterView()
                         .safeAreaInset(edge: .top, spacing: 0) { offlineOrErrorBanner }
                         .toolbar { compactServerToolbar }
-                        .toolbarBackground(SlackWater.canvas, for: .navigationBar)
                 }
             }
             .badge(store.pendingRouteCount)
@@ -252,7 +242,6 @@ struct RootNavigationView: View {
                     CredentialsHubView()
                         .safeAreaInset(edge: .top, spacing: 0) { offlineOrErrorBanner }
                         .toolbar { compactServerToolbar }
-                        .toolbarBackground(SlackWater.canvas, for: .navigationBar)
                 }
             }
 
@@ -261,7 +250,6 @@ struct RootNavigationView: View {
                     PolicyEditorView()
                         .safeAreaInset(edge: .top, spacing: 0) { offlineOrErrorBanner }
                         .toolbar { compactServerToolbar }
-                        .toolbarBackground(SlackWater.canvas, for: .navigationBar)
                 }
             }
 
@@ -270,11 +258,9 @@ struct RootNavigationView: View {
                     SystemAndUsersView()
                         .safeAreaInset(edge: .top, spacing: 0) { offlineOrErrorBanner }
                         .toolbar { compactServerToolbar }
-                        .toolbarBackground(SlackWater.canvas, for: .navigationBar)
                 }
             }
         }
-        .tint(SlackWater.blue)
         .tabBarMinimizeBehavior(.onScrollDown)
         .assistantBottomAccessory(isEnabled: hasActiveAssistantWork && !lockManager.isLocked) {
             AssistantTabAccessoryView(assistant: assistantController.manager) {
@@ -286,22 +272,19 @@ struct RootNavigationView: View {
         }
     }
 
+    /// Clean circular server switcher button in `.topBarLeading` so Large & collapsed Inline titles always breathe.
     @ToolbarContentBuilder
     private var compactServerToolbar: some ToolbarContent {
         ToolbarItem(placement: .topBarLeading) {
-            AssistantToolbarButton(assistant: assistantController.manager) {
-                store.presentAssistantSheet = true
-            }
-        }
-
-        ToolbarItem(placement: .principal) {
             Menu {
-                ForEach(store.profiles) { profile in
-                    Button {
-                        AppleHaptics.selection()
-                        Task { await store.selectServer(profile.id) }
-                    } label: {
-                        Label(profile.name, systemImage: profile.id == store.selectedServerID ? "checkmark.circle.fill" : "circle")
+                Section(store.selectedProfile?.name ?? String(localized: "nav.sidebar.server", defaultValue: "Server")) {
+                    ForEach(store.profiles) { profile in
+                        Button {
+                            AppleHaptics.selection()
+                            Task { await store.selectServer(profile.id) }
+                        } label: {
+                            Label(profile.name, systemImage: profile.id == store.selectedServerID ? "checkmark.circle.fill" : "circle")
+                        }
                     }
                 }
                 Divider()
@@ -316,19 +299,15 @@ struct RootNavigationView: View {
                     Label("nav.manage_servers", systemImage: "slider.horizontal.3")
                 }
             } label: {
-                HStack(spacing: 6) {
+                ZStack(alignment: .bottomTrailing) {
+                    Image(systemName: "server.rack")
+                        .font(.body.weight(.medium))
                     Circle()
                         .fill((store.selectedProfile?.badgeColor ?? .blue).swiftUIColor)
-                        .frame(width: 8, height: 8)
-                    Text(store.selectedProfile?.name ?? String(localized: "nav.sidebar.server", defaultValue: "Server"))
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(SlackWater.ink)
-                        .lineLimit(1)
-                    Image(systemName: "chevron.down")
-                        .font(.system(size: 11, weight: .semibold))
-                        .foregroundStyle(SlackWater.tertiary)
+                        .frame(width: 7, height: 7)
+                        .offset(x: 2, y: 1)
                 }
-                .fixedSize()
+                .accessibilityLabel(store.selectedProfile?.name ?? String(localized: "nav.sidebar.server", defaultValue: "Server"))
             }
         }
     }
@@ -364,25 +343,21 @@ struct RootNavigationView: View {
             }
         } label: {
             HStack(spacing: 10) {
-                Circle()
-                    .fill(serverTint)
-                    .frame(width: 10, height: 10)
-                    .padding(8)
-                    .background(SlackWater.blueTint, in: Circle())
+                AppleSymbolCircle(systemImage: "server.rack", tint: serverTint, size: 30)
                 VStack(alignment: .leading, spacing: 2) {
                     Text(store.selectedProfile?.name ?? String(localized: "nav.no_server_selected", defaultValue: "No Server Selected"))
-                        .font(.system(size: 14.5, weight: .semibold))
-                        .foregroundStyle(SlackWater.ink)
+                        .font(.subheadline.weight(.semibold))
+                        .foregroundStyle(.primary)
                         .lineLimit(1)
                     Text(store.selectedProfile?.hostDisplay ?? "")
-                        .font(SlackType.monoMicro)
-                        .foregroundStyle(SlackWater.secondary)
+                        .font(.caption2.monospaced())
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
                 }
                 Spacer(minLength: 4)
                 Image(systemName: "chevron.up.chevron.down")
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(SlackWater.tertiary)
+                    .foregroundStyle(.tertiary)
             }
             .padding(.vertical, 3)
         }
@@ -393,17 +368,14 @@ struct RootNavigationView: View {
     private var offlineOrErrorBanner: some View {
         if store.isOfflineSnapshot {
             HStack(spacing: 10) {
-                Image(systemName: "wifi.slash")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(SlackWater.sunAmber)
+                AppleSymbolCircle(systemImage: "wifi.slash", tint: .orange, size: 28)
                 VStack(alignment: .leading, spacing: 2) {
                     Text("nav.banner.offline_snapshot")
-                        .font(.system(size: 13.5, weight: .semibold))
-                        .foregroundStyle(SlackWater.ink)
+                        .font(.caption.weight(.semibold))
                     if let err = store.lastError {
                         Text(err)
-                            .font(.system(size: 12))
-                            .foregroundStyle(SlackWater.secondary)
+                            .font(.caption2)
+                            .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
                 }
@@ -411,33 +383,32 @@ struct RootNavigationView: View {
                 Button("common.retry") {
                     Task { await store.refreshAll(silent: false) }
                 }
-                .buttonStyle(SlackPrimaryButtonStyle(compact: true))
+                .buttonStyle(.bordered)
+                .controlSize(.small)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .slackBanner(fill: SlackWater.bannerFill)
+            .background(Color.orange.opacity(0.11), in: RoundedRectangle(cornerRadius: AppleRadius.tile, style: .continuous))
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 4)
             .transition(.move(edge: .top).combined(with: .opacity))
         } else if let err = store.lastError, store.nodes.isEmpty, !store.isLoading {
             HStack(spacing: 10) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundStyle(SlackWater.nowRed)
+                AppleSymbolCircle(systemImage: "exclamationmark.triangle.fill", tint: .red, size: 28)
                 Text(err)
-                    .font(.system(size: 13))
-                    .foregroundStyle(SlackWater.ink)
+                    .font(.caption)
                     .lineLimit(2)
                 Spacer()
                 Button("common.retry") {
                     Task { await store.refreshAll(silent: false) }
                 }
-                .buttonStyle(SlackPrimaryButtonStyle(compact: true))
+                .buttonStyle(.bordered)
+                .controlSize(.small)
             }
             .padding(.horizontal, 14)
             .padding(.vertical, 10)
-            .slackBanner(fill: SlackWater.lowRed.opacity(0.12))
+            .background(Color.red.opacity(0.11), in: RoundedRectangle(cornerRadius: AppleRadius.tile, style: .continuous))
             .padding(.horizontal, 16)
             .padding(.top, 8)
             .padding(.bottom, 4)
@@ -471,150 +442,109 @@ struct RootNavigationView: View {
     }
 }
 
-// MARK: - Welcome Onboarding (Slack Water Instrument Cover + Edge-to-Edge Wave + Overlapping Sheet)
+// MARK: - Iconic Apple Welcome Screen (Pure Plain Canvas + Frameless Feature Rows + Pinned Bottom CTA)
 
 private struct WelcomeOnboardingView: View {
     @Environment(AppStore.self) private var store
-    @Environment(\.colorScheme) private var colorScheme
 
     var body: some View {
         ScrollView {
-            VStack(spacing: 0) {
-                // Upper Cover Region on Warm Paper Canvas
-                VStack(spacing: 18) {
-                    HStack(spacing: 12) {
-                        Image("AppLogo")
-                            .resizable()
-                            .interpolation(.high)
-                            .scaledToFill()
-                            .frame(width: 48, height: 48)
-                            .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                                    .strokeBorder(SlackWater.hairline, lineWidth: 0.5)
-                            }
+            VStack(spacing: 36) {
+                // Header
+                VStack(spacing: 14) {
+                    Image("AppLogo")
+                        .resizable()
+                        .interpolation(.high)
+                        .scaledToFill()
+                        .frame(width: 82, height: 82)
+                        .clipShape(RoundedRectangle(cornerRadius: 20, style: .continuous))
+                        .shadow(color: .black.opacity(0.14), radius: 14, y: 6)
 
-                        VStack(alignment: .leading, spacing: 2) {
-                            Text("TailMesh")
-                                .font(.system(size: 22, weight: .semibold))
-                                .foregroundStyle(SlackWater.ink)
-                            Text("Headscale Control Plane")
-                                .font(SlackType.meta)
-                                .foregroundStyle(SlackWater.secondary)
-                        }
-
-                        Spacer()
-                    }
-                    .frame(maxWidth: 520)
-
-                    VStack(alignment: .leading, spacing: 8) {
+                    VStack(spacing: 8) {
                         Text("onboarding.welcome.title")
-                            .font(.system(size: 32, weight: .semibold))
-                            .tracking(-0.6)
-                            .foregroundStyle(SlackWater.ink)
-                            .fixedSize(horizontal: false, vertical: true)
-
+                            .font(.largeTitle.bold())
+                            .multilineTextAlignment(.center)
                         Text("onboarding.welcome.subtitle")
-                            .font(.system(size: 15.5, weight: .regular))
-                            .foregroundStyle(SlackWater.secondary)
-                            .lineSpacing(3)
-                            .fixedSize(horizontal: false, vertical: true)
+                            .font(.body)
+                            .foregroundStyle(.secondary)
+                            .multilineTextAlignment(.center)
+                            .lineSpacing(2)
+                            .frame(maxWidth: 380)
                     }
-                    .frame(maxWidth: 520, alignment: .leading)
                 }
-                .padding(.horizontal, 20)
-                .padding(.top, 36)
-                .padding(.bottom, 12)
+                .padding(.top, 44)
 
-                // Signature Edge-to-Edge Marine Wash Curve
-                MeshTelemetryWaveView(
-                    points: [],
-                    onlineCount: 0,
-                    totalCount: 0,
-                    averageLatencyMs: nil,
-                    healthy: true,
-                    statusCaption: "v1 · v2 · v0",
-                    height: 196,
-                    axisLabels: ["Nodes", "Routes", "Keys", "ACL"]
-                )
-
-                // Overlapping #FAFAF8 Sheet (26pt Top Corners)
-                VStack(spacing: 16) {
-                    VStack(spacing: 0) {
-                        featureRow(
-                            icon: "point.3.connected.trianglepath.dotted",
-                            title: String(localized: "onboarding.feature.topology.title", defaultValue: "Live Route Topology & Concurrent Latency"),
-                            detail: String(localized: "onboarding.feature.topology.detail", defaultValue: "Inspect mesh links and exit gateways interactively with one-tap route approval and latency probing")
-                        )
-                        SlackHairline(leadingInset: 50)
-                        featureRow(
-                            icon: "shield.lefthalf.filled",
-                            title: String(localized: "onboarding.feature.policy.title", defaultValue: "ACL Policy & Credentials Hub"),
-                            detail: String(localized: "onboarding.feature.policy.detail", defaultValue: "HuJSON validation with line-by-line diffs, Pre-Auth QR codes, and OAuth Clients management")
-                        )
-                        SlackHairline(leadingInset: 50)
-                        featureRow(
-                            icon: "lock.shield",
-                            title: String(localized: "onboarding.feature.security.title", defaultValue: "Native Security & Apple Ecosystem"),
-                            detail: String(localized: "onboarding.feature.security.detail", defaultValue: "Face ID App Lock, iCloud Keychain sync, Home & Lock Screen widgets, and Siri Shortcuts")
-                        )
-                    }
-                    .slackCard(cornerRadius: SlackRadius.card)
-                    .frame(maxWidth: 520)
-
-                    Button {
-                        AppleHaptics.medium()
-                        store.presentAddServerSheet = true
-                    } label: {
-                        HStack(spacing: 8) {
-                            Image(systemName: "plus")
-                                .font(.system(size: 14, weight: .bold))
-                            Text("onboarding.welcome.add_server")
-                        }
-                        .frame(maxWidth: .infinity)
-                    }
-                    .buttonStyle(SlackPrimaryButtonStyle())
-                    .frame(maxWidth: 520)
-                }
-                .padding(.horizontal, 16)
-                .padding(.top, 20)
-                .padding(.bottom, 36)
-                .frame(maxWidth: .infinity, minHeight: 380, alignment: .top)
-                .background(
-                    SlackWater.sheet,
-                    in: UnevenRoundedRectangle(
-                        topLeadingRadius: SlackRadius.sheet,
-                        bottomLeadingRadius: 0,
-                        bottomTrailingRadius: 0,
-                        topTrailingRadius: SlackRadius.sheet,
-                        style: .continuous
+                // Frameless Apple Welcome Feature List
+                VStack(alignment: .leading, spacing: 26) {
+                    featureRow(
+                        icon: "point.3.connected.trianglepath.dotted",
+                        tint: .blue,
+                        title: String(localized: "onboarding.feature.topology.title", defaultValue: "Live Route Topology & Concurrent Latency"),
+                        detail: String(localized: "onboarding.feature.topology.detail", defaultValue: "Inspect mesh links and exit gateways interactively with one-tap route approval and latency probing")
                     )
-                )
-                .shadow(color: SlackWater.sheetUpwardShadow(for: colorScheme), radius: 14, y: -4)
-                .padding(.top, -18)
+                    featureRow(
+                        icon: "shield.lefthalf.filled",
+                        tint: .green,
+                        title: String(localized: "onboarding.feature.policy.title", defaultValue: "ACL Policy & Credentials Hub"),
+                        detail: String(localized: "onboarding.feature.policy.detail", defaultValue: "HuJSON validation with line-by-line diffs, Pre-Auth QR codes, and OAuth Clients management")
+                    )
+                    featureRow(
+                        icon: "lock.shield.fill",
+                        tint: .orange,
+                        title: String(localized: "onboarding.feature.security.title", defaultValue: "Native Security & Apple Ecosystem"),
+                        detail: String(localized: "onboarding.feature.security.detail", defaultValue: "Face ID App Lock, iCloud Keychain sync, Home & Lock Screen widgets, and Siri Shortcuts")
+                    )
+                }
+                .frame(maxWidth: 440, alignment: .leading)
+                .padding(.horizontal, 8)
             }
+            .padding(.horizontal, 24)
+            .padding(.bottom, 32)
+            .frame(maxWidth: .infinity)
         }
-        .background(SlackWater.canvas.ignoresSafeArea())
+        .background(AppleSurface.plainBackground.ignoresSafeArea())
+        .safeAreaInset(edge: .bottom) {
+            VStack(spacing: 0) {
+                Button {
+                    AppleHaptics.medium()
+                    store.presentAddServerSheet = true
+                } label: {
+                    Text("onboarding.welcome.add_server")
+                        .font(.headline)
+                        .frame(maxWidth: 360)
+                        .padding(.vertical, 6)
+                }
+                .buttonStyle(.borderedProminent)
+                .buttonBorderShape(.roundedRectangle(radius: 16))
+                .controlSize(.large)
+            }
+            .padding(.horizontal, 24)
+            .padding(.top, 12)
+            .padding(.bottom, 20)
+            .frame(maxWidth: .infinity)
+            .background(.bar)
+        }
     }
 
-    private func featureRow(icon: String, title: String, detail: String) -> some View {
-        HStack(alignment: .top, spacing: 14) {
-            SlackRowGlyph(systemImage: icon, color: SlackWater.blue, size: 19, frameWidth: 24)
+    private func featureRow(icon: String, tint: Color, title: String, detail: String) -> some View {
+        HStack(alignment: .top, spacing: 16) {
+            Image(systemName: icon)
+                .font(.system(size: 28, weight: .medium))
+                .foregroundStyle(tint)
+                .frame(width: 38, alignment: .center)
                 .padding(.top, 2)
-            VStack(alignment: .leading, spacing: 3) {
+
+            VStack(alignment: .leading, spacing: 4) {
                 Text(title)
-                    .font(.system(size: 15.5, weight: .semibold))
-                    .foregroundStyle(SlackWater.ink)
+                    .font(.headline)
+                    .foregroundStyle(.primary)
                 Text(detail)
-                    .font(SlackType.meta)
-                    .foregroundStyle(SlackWater.secondary)
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
                     .lineSpacing(2)
                     .fixedSize(horizontal: false, vertical: true)
             }
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 16)
-        .padding(.vertical, 14)
     }
 }
 
@@ -631,7 +561,7 @@ private extension View {
             self.overlay(alignment: .bottom) {
                 if isEnabled {
                     content()
-                        .slackCard(cornerRadius: SlackRadius.banner)
+                        .glassEffect(.regular.interactive(), in: .capsule)
                         .padding(.horizontal, 16)
                         .padding(.bottom, 64)
                         .transition(.move(edge: .bottom).combined(with: .opacity))

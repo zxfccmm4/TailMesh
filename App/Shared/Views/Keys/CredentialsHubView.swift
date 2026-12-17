@@ -51,9 +51,7 @@ struct CredentialsHubView: View {
             #endif
         }
         .navigationTitle("nav.tab.keys")
-        #if os(macOS)
         .navigationSubtitle(navigationSubtitleText)
-        #endif
         .sheet(isPresented: $showCreateAPIKey) {
             CreateAPIKeySheet()
                 .environment(store)
@@ -68,17 +66,19 @@ struct CredentialsHubView: View {
         }
     }
 
-    // MARK: - iOS Slack Water Unified Credentials Hub
+    // MARK: - iOS Apple Passwords-Style Credentials Hub
 
     #if os(iOS)
     private var iOSContent: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 14) {
-                SlackSegmentedControl(
-                    items: TabKind.allCases,
-                    selection: $selectedTab,
-                    title: \.title
-                )
+            VStack(alignment: .leading, spacing: 16) {
+                Picker("nav.tab.keys", selection: $selectedTab) {
+                    ForEach(TabKind.allCases) { tab in
+                        Text(tab.title).tag(tab)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
 
                 switch selectedTab {
                 case .preAuth:
@@ -89,12 +89,12 @@ struct CredentialsHubView: View {
                     iOSOAuthSections
                 }
             }
-            .padding(.horizontal, SlackSpacing.screenMargin)
-            .padding(.top, 10)
-            .padding(.bottom, 32)
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
+            .padding(.bottom, 36)
         }
-        .background(SlackWater.canvas.ignoresSafeArea())
-        .navigationBarTitleDisplayMode(.inline)
+        .background(AppleSurface.groupedBackground.ignoresSafeArea())
+        .navigationBarTitleDisplayMode(.large)
         .refreshable {
             await store.refreshAll(silent: true)
         }
@@ -214,139 +214,126 @@ struct CredentialsHubView: View {
             }
             .sorted { (Int($0.id) ?? 0) > (Int($1.id) ?? 0) }
 
-        SlackFilterRail(spacing: 6) {
-            SlackFilterChip(title: KeyFilter.all.title, count: all, isSelected: preAuthFilter == .all) {
+        AppleFilterRail(spacing: 8) {
+            AppleFilterChip(title: KeyFilter.all.title, count: all, isSelected: preAuthFilter == .all) {
                 preAuthFilter = .all
             }
-            SlackFilterChip(title: KeyFilter.active.title, count: active, dotColor: SlackWater.healthyGreen, isSelected: preAuthFilter == .active) {
+            AppleFilterChip(title: KeyFilter.active.title, count: active, dotColor: .green, isSelected: preAuthFilter == .active) {
                 preAuthFilter = (preAuthFilter == .active) ? .all : .active
             }
-            SlackFilterChip(title: KeyFilter.used.title, count: used, dotColor: SlackWater.tertiary, isSelected: preAuthFilter == .used) {
+            AppleFilterChip(title: KeyFilter.used.title, count: used, dotColor: .secondary, isSelected: preAuthFilter == .used) {
                 preAuthFilter = (preAuthFilter == .used) ? .all : .used
             }
-            SlackFilterChip(title: KeyFilter.expired.title, count: expired, dotColor: SlackWater.nowRed, isSelected: preAuthFilter == .expired) {
+            AppleFilterChip(title: KeyFilter.expired.title, count: expired, dotColor: .red, isSelected: preAuthFilter == .expired) {
                 preAuthFilter = (preAuthFilter == .expired) ? .all : .expired
             }
         }
 
-        HStack {
+        VStack(alignment: .leading, spacing: 8) {
             Text(String(localized: "common.section_count", defaultValue: "\(preAuthFilter.title) (\(filtered.count))"))
-                .font(.system(size: 14.5, weight: .semibold))
-                .foregroundStyle(SlackWater.text)
-            Spacer()
-        }
-        .padding(.horizontal, 2)
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 6)
 
-        if filtered.isEmpty {
-            ContentUnavailableView {
-                Label(
-                    store.preAuthKeys.isEmpty
-                        ? String(localized: "keys.preauth.empty_title", defaultValue: "No Pre-Auth Keys")
-                        : String(localized: "keys.preauth.empty_filtered_title", defaultValue: "No Keys Match Filter"),
-                    systemImage: "key"
-                )
-            } description: {
-                Text(
-                    store.preAuthKeys.isEmpty
-                        ? String(localized: "keys.preauth.empty_ios_desc", defaultValue: "Create a Pre-Auth Key for a ready-to-run join command and QR code.")
-                        : String(localized: "keys.preauth.empty_filtered_desc", defaultValue: "Switch filters to view keys in other states.")
-                )
-            } actions: {
-                if store.preAuthKeys.isEmpty && !store.users.isEmpty {
-                    Button("keys.create.title") {
-                        store.presentCreateKeySheet = true
-                    }
-                    .buttonStyle(SlackPrimaryButtonStyle(compact: true))
-                }
-            }
-            .padding(.vertical, 28)
-            .frame(maxWidth: .infinity)
-            .slackCard()
-        } else {
-            LazyVStack(spacing: 0) {
-                ForEach(Array(filtered.enumerated()), id: \.element.id) { idx, key in
-                    let hasSaved = store.savedSecret(for: key) != nil
-                    let isInactive = key.status() != .active
-                    if idx > 0 { SlackHairline(leadingInset: 36) }
-                    Button {
-                        AppleHaptics.light()
-                        inspectingCredential = .preAuth(key)
-                    } label: {
-                        HStack(spacing: 12) {
-                            keyStatusIndicator(key.status())
-
-                            VStack(alignment: .leading, spacing: 3) {
-                                HStack(spacing: 6) {
-                                    Text(key.user?.primaryLabel ?? "—")
-                                        .font(.system(size: 15.5, weight: isInactive ? .regular : .semibold))
-                                        .foregroundStyle(isInactive ? SlackWater.secondary : SlackWater.ink)
-                                    Text("#\(key.id)")
-                                        .font(SlackType.monoMicro)
-                                        .foregroundStyle(SlackWater.tertiary)
-                                    Spacer()
-                                    if hasSaved {
-                                        Image(systemName: "lock.fill")
-                                            .font(.system(size: 11, weight: .semibold))
-                                            .foregroundStyle(SlackWater.blue)
-                                            .accessibilityLabel("keys.badge.viewable")
-                                    }
-                                    PreAuthStatusBadge(status: key.status())
-                                }
-
-                                Text(key.displayPrefix.isEmpty ? "—" : key.displayPrefix)
-                                    .font(SlackType.monoCaption)
-                                    .foregroundStyle(isInactive ? SlackWater.tertiary : SlackWater.secondary)
-                                    .lineLimit(1)
-
-                                Text(preAuthMetadataSummary(for: key))
-                                    .font(.system(size: 12))
-                                    .foregroundStyle(SlackWater.tertiary)
-                                    .lineLimit(1)
-                            }
-
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(SlackWater.tertiary)
+            if filtered.isEmpty {
+                ContentUnavailableView {
+                    Label(
+                        store.preAuthKeys.isEmpty
+                            ? String(localized: "keys.preauth.empty_title", defaultValue: "No Pre-Auth Keys")
+                            : String(localized: "keys.preauth.empty_filtered_title", defaultValue: "No Keys Match Filter"),
+                        systemImage: "key"
+                    )
+                } description: {
+                    Text(
+                        store.preAuthKeys.isEmpty
+                            ? String(localized: "keys.preauth.empty_ios_desc", defaultValue: "Create a Pre-Auth Key for a ready-to-run join command and QR code.")
+                            : String(localized: "keys.preauth.empty_filtered_desc", defaultValue: "Switch filters to view keys in other states.")
+                    )
+                } actions: {
+                    if store.preAuthKeys.isEmpty && !store.users.isEmpty {
+                        Button("keys.create.title") {
+                            store.presentCreateKeySheet = true
                         }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 12)
-                        .contentShape(Rectangle())
+                        .buttonStyle(.borderedProminent)
                     }
-                    .buttonStyle(SlackQuietButtonStyle())
-                    .contextMenu {
+                }
+                .padding(.vertical, 28)
+                .frame(maxWidth: .infinity)
+                .appleCard()
+            } else {
+                LazyVStack(spacing: 0) {
+                    ForEach(Array(filtered.enumerated()), id: \.element.id) { idx, key in
+                        let hasSaved = store.savedSecret(for: key) != nil
+                        let status = key.status()
+                        let isInactive = status != .active
+                        if idx > 0 { AppleDivider(leadingInset: 62) }
                         Button {
+                            AppleHaptics.light()
                             inspectingCredential = .preAuth(key)
                         } label: {
-                            Label("keys.action.view", systemImage: "eye")
+                            HStack(spacing: 12) {
+                                AppleSymbolCircle(
+                                    systemImage: "key.fill",
+                                    tint: status == .active ? .blue : (status == .expired ? .red : .secondary),
+                                    size: 34
+                                )
+
+                                VStack(alignment: .leading, spacing: 3) {
+                                    HStack(spacing: 6) {
+                                        Text(key.user?.primaryLabel ?? "—")
+                                            .font(.body.weight(isInactive ? .regular : .semibold))
+                                            .foregroundStyle(isInactive ? .secondary : .primary)
+                                        Text("#\(key.id)")
+                                            .font(.caption2.monospaced())
+                                            .foregroundStyle(.tertiary)
+                                        Spacer()
+                                        if hasSaved {
+                                            Image(systemName: "lock.fill")
+                                                .font(.caption2.weight(.semibold))
+                                                .foregroundStyle(Color.accentColor)
+                                                .accessibilityLabel("keys.badge.viewable")
+                                        }
+                                        PreAuthStatusBadge(status: status)
+                                    }
+
+                                    Text(key.displayPrefix.isEmpty ? "—" : key.displayPrefix)
+                                        .font(.caption.monospaced())
+                                        .foregroundStyle(isInactive ? .tertiary : .secondary)
+                                        .lineLimit(1)
+
+                                    Text(preAuthMetadataSummary(for: key))
+                                        .font(.caption2)
+                                        .foregroundStyle(.tertiary)
+                                        .lineLimit(1)
+                                }
+
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
+                            }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
+                            .contentShape(Rectangle())
                         }
-                        if key.status() == .active {
-                            Button(role: .destructive) {
-                                revokingPreAuthKey = key
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            Button {
+                                inspectingCredential = .preAuth(key)
                             } label: {
-                                Label("common.revoke", systemImage: "xmark.shield")
+                                Label("keys.action.view", systemImage: "eye")
+                            }
+                            if status == .active {
+                                Button(role: .destructive) {
+                                    revokingPreAuthKey = key
+                                } label: {
+                                    Label("common.revoke", systemImage: "xmark.shield")
+                                }
                             }
                         }
                     }
                 }
+                .appleCard()
             }
-            .slackCard()
-        }
-    }
-
-    @ViewBuilder
-    private func keyStatusIndicator(_ status: HSKeyStatus) -> some View {
-        switch status {
-        case .active:
-            SlackTriangleMarker(direction: .up, color: SlackWater.highBlue, size: 8.5)
-                .frame(width: 14)
-        case .used:
-            Circle()
-                .fill(SlackWater.tertiary)
-                .frame(width: 6.5, height: 6.5)
-                .frame(width: 14)
-        case .expired:
-            SlackTriangleMarker(direction: .down, color: SlackWater.lowRed, size: 8.5)
-                .frame(width: 14)
         }
     }
 
@@ -372,205 +359,207 @@ struct CredentialsHubView: View {
     private var iOSAPIKeysSections: some View {
         let sortedKeys = store.apiKeys.sorted { (Int($0.id) ?? 0) > (Int($1.id) ?? 0) }
 
-        Text(String(localized: "keys.apikey.section_header", defaultValue: "Control Plane API Keys (\(sortedKeys.count))"))
-            .font(.system(size: 14.5, weight: .semibold))
-            .foregroundStyle(SlackWater.text)
-            .padding(.horizontal, 2)
+        VStack(alignment: .leading, spacing: 8) {
+            Text(String(localized: "keys.apikey.section_header", defaultValue: "Control Plane API Keys (\(sortedKeys.count))"))
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 6)
 
-        if sortedKeys.isEmpty {
-            ContentUnavailableView {
-                Label("keys.apikey.empty_title", systemImage: "key.horizontal")
-            } description: {
-                Text("keys.apikey.empty_desc")
-            } actions: {
-                Button("keys.apikey.new_button") { showCreateAPIKey = true }
-                    .buttonStyle(SlackPrimaryButtonStyle(compact: true))
-            }
-            .padding(.vertical, 28)
-            .frame(maxWidth: .infinity)
-            .slackCard()
-        } else {
-            LazyVStack(spacing: 0) {
-                ForEach(Array(sortedKeys.enumerated()), id: \.element.id) { idx, key in
-                    let hasSaved = store.savedSecret(for: key) != nil
-                    let expired = key.isExpired()
-                    if idx > 0 { SlackHairline(leadingInset: 36) }
-                    Button {
-                        AppleHaptics.light()
-                        inspectingCredential = .apiKey(key)
-                    } label: {
-                        HStack(spacing: 12) {
-                            SlackTriangleMarker(
-                                direction: expired ? .down : .up,
-                                color: expired ? SlackWater.lowRed : SlackWater.highBlue,
-                                size: 8.5
-                            )
-                            .frame(width: 14)
+            if sortedKeys.isEmpty {
+                ContentUnavailableView {
+                    Label("keys.apikey.empty_title", systemImage: "key.horizontal")
+                } description: {
+                    Text("keys.apikey.empty_desc")
+                } actions: {
+                    Button("keys.apikey.new_button") { showCreateAPIKey = true }
+                        .buttonStyle(.borderedProminent)
+                }
+                .padding(.vertical, 28)
+                .frame(maxWidth: .infinity)
+                .appleCard()
+            } else {
+                LazyVStack(spacing: 0) {
+                    ForEach(Array(sortedKeys.enumerated()), id: \.element.id) { idx, key in
+                        let hasSaved = store.savedSecret(for: key) != nil
+                        let expired = key.isExpired()
+                        if idx > 0 { AppleDivider(leadingInset: 62) }
+                        Button {
+                            AppleHaptics.light()
+                            inspectingCredential = .apiKey(key)
+                        } label: {
+                            HStack(spacing: 12) {
+                                AppleSymbolCircle(
+                                    systemImage: "key.horizontal.fill",
+                                    tint: expired ? .red : .teal,
+                                    size: 34
+                                )
 
-                            VStack(alignment: .leading, spacing: 4) {
-                                HStack(spacing: 6) {
-                                    Text(key.prefix)
-                                        .font(SlackType.monoRow)
-                                        .foregroundStyle(expired ? SlackWater.secondary : SlackWater.ink)
-                                        .lineLimit(1)
-                                    Spacer()
-                                    if hasSaved {
-                                        Image(systemName: "lock.fill")
-                                            .font(.system(size: 11, weight: .semibold))
-                                            .foregroundStyle(SlackWater.blue)
-                                            .accessibilityLabel("keys.badge.viewable")
+                                VStack(alignment: .leading, spacing: 4) {
+                                    HStack(spacing: 6) {
+                                        Text(key.prefix)
+                                            .font(.subheadline.monospaced().weight(.semibold))
+                                            .foregroundStyle(expired ? .secondary : .primary)
+                                            .lineLimit(1)
+                                        Spacer()
+                                        if hasSaved {
+                                            Image(systemName: "lock.fill")
+                                                .font(.caption2.weight(.semibold))
+                                                .foregroundStyle(Color.accentColor)
+                                                .accessibilityLabel("keys.badge.viewable")
+                                        }
+                                        BadgePill(
+                                            text: expired
+                                                ? String(localized: "common.expired", defaultValue: "Expired")
+                                                : String(localized: "common.active", defaultValue: "Active"),
+                                            tone: expired ? .danger : .success
+                                        )
                                     }
-                                    BadgePill(
-                                        text: expired
-                                            ? String(localized: "common.expired", defaultValue: "Expired")
-                                            : String(localized: "common.active", defaultValue: "Active"),
-                                        tone: expired ? .danger : .success
-                                    )
+                                    HStack {
+                                        Text(String(localized: "keys.apikey.created_row", defaultValue: "#\(key.id) · Created \(TimeDisplay.absolute(key.createdAt))"))
+                                        Spacer()
+                                        Text(
+                                            key.expiration == nil
+                                                ? String(localized: "common.permanent", defaultValue: "Never")
+                                                : TimeDisplay.absolute(key.expiration)
+                                        )
+                                    }
+                                    .font(.caption2)
+                                    .foregroundStyle(.secondary)
                                 }
-                                HStack {
-                                    Text(String(localized: "keys.apikey.created_row", defaultValue: "#\(key.id) · Created \(TimeDisplay.absolute(key.createdAt))"))
-                                    Spacer()
-                                    Text(
-                                        key.expiration == nil
-                                            ? String(localized: "common.permanent", defaultValue: "Never")
-                                            : TimeDisplay.absolute(key.expiration)
-                                    )
-                                }
-                                .font(.system(size: 12))
-                                .foregroundStyle(SlackWater.secondary)
-                            }
 
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(SlackWater.tertiary)
-                        }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 12)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(SlackQuietButtonStyle())
-                    .contextMenu {
-                        Button { inspectingCredential = .apiKey(key) } label: {
-                            Label("keys.action.view", systemImage: "eye")
-                        }
-                        if !expired {
-                            Button { expiringAPIKey = key } label: {
-                                Label("common.expire", systemImage: "clock.badge.xmark")
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
                             }
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
+                            .contentShape(Rectangle())
                         }
-                        Button(role: .destructive) { deletingAPIKey = key } label: {
-                            Label("common.delete", systemImage: "trash")
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            Button { inspectingCredential = .apiKey(key) } label: {
+                                Label("keys.action.view", systemImage: "eye")
+                            }
+                            if !expired {
+                                Button { expiringAPIKey = key } label: {
+                                    Label("common.expire", systemImage: "clock.badge.xmark")
+                                }
+                            }
+                            Button(role: .destructive) { deletingAPIKey = key } label: {
+                                Label("common.delete", systemImage: "trash")
+                            }
                         }
                     }
                 }
+                .appleCard()
             }
-            .slackCard()
         }
     }
 
     @ViewBuilder
     private var iOSOAuthSections: some View {
-        Text(String(localized: "keys.oauth.section_header", defaultValue: "OAuth 2.0 Clients (\(store.oauthClients.count))"))
-            .font(.system(size: 14.5, weight: .semibold))
-            .foregroundStyle(SlackWater.text)
-            .padding(.horizontal, 2)
+        VStack(alignment: .leading, spacing: 8) {
+            Text(String(localized: "keys.oauth.section_header", defaultValue: "OAuth 2.0 Clients (\(store.oauthClients.count))"))
+                .font(.footnote.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.horizontal, 6)
 
-        if !store.capabilities.supportsOAuthClients {
-            ContentUnavailableView(
-                "keys.oauth.unsupported_title",
-                systemImage: "lock.slash",
-                description: Text("keys.oauth.unsupported_desc")
-            )
-            .padding(.vertical, 28)
-            .frame(maxWidth: .infinity)
-            .slackCard()
-        } else if store.oauthClients.isEmpty {
-            ContentUnavailableView {
-                Label("keys.oauth.empty_title", systemImage: "person.badge.shield.checkmark")
-            } description: {
-                Text("keys.oauth.empty_ios_desc")
-            } actions: {
-                Button("keys.oauth.new_button") { showCreateOAuthClient = true }
-                    .buttonStyle(SlackPrimaryButtonStyle(compact: true))
-            }
-            .padding(.vertical, 28)
-            .frame(maxWidth: .infinity)
-            .slackCard()
-        } else {
-            LazyVStack(spacing: 0) {
-                ForEach(Array(store.oauthClients.enumerated()), id: \.element.id) { idx, client in
-                    let hasSaved = store.savedSecret(for: client) != nil
-                    let active = client.isActive()
-                    if idx > 0 { SlackHairline(leadingInset: 36) }
-                    Button {
-                        AppleHaptics.light()
-                        inspectingCredential = .oauth(client)
-                    } label: {
-                        HStack(spacing: 12) {
-                            SlackTriangleMarker(
-                                direction: active ? .up : .down,
-                                color: active ? SlackWater.highBlue : SlackWater.lowRed,
-                                size: 8.5
-                            )
-                            .frame(width: 14)
+            if !store.capabilities.supportsOAuthClients {
+                ContentUnavailableView(
+                    "keys.oauth.unsupported_title",
+                    systemImage: "lock.slash",
+                    description: Text("keys.oauth.unsupported_desc")
+                )
+                .padding(.vertical, 28)
+                .frame(maxWidth: .infinity)
+                .appleCard()
+            } else if store.oauthClients.isEmpty {
+                ContentUnavailableView {
+                    Label("keys.oauth.empty_title", systemImage: "person.badge.shield.checkmark")
+                } description: {
+                    Text("keys.oauth.empty_ios_desc")
+                } actions: {
+                    Button("keys.oauth.new_button") { showCreateOAuthClient = true }
+                        .buttonStyle(.borderedProminent)
+                }
+                .padding(.vertical, 28)
+                .frame(maxWidth: .infinity)
+                .appleCard()
+            } else {
+                LazyVStack(spacing: 0) {
+                    ForEach(Array(store.oauthClients.enumerated()), id: \.element.id) { idx, client in
+                        let hasSaved = store.savedSecret(for: client) != nil
+                        let active = client.isActive()
+                        if idx > 0 { AppleDivider(leadingInset: 62) }
+                        Button {
+                            AppleHaptics.light()
+                            inspectingCredential = .oauth(client)
+                        } label: {
+                            HStack(spacing: 12) {
+                                AppleSymbolCircle(
+                                    systemImage: "person.badge.shield.checkmark.fill",
+                                    tint: active ? .indigo : .secondary,
+                                    size: 34
+                                )
 
-                            VStack(alignment: .leading, spacing: 5) {
-                                HStack(spacing: 6) {
-                                    Text(client.description ?? client.id)
-                                        .font(.system(size: 15.5, weight: active ? .semibold : .regular))
-                                        .foregroundStyle(active ? SlackWater.ink : SlackWater.secondary)
-                                        .lineLimit(1)
-                                    Spacer()
-                                    if hasSaved {
-                                        Image(systemName: "lock.fill")
-                                            .font(.system(size: 11, weight: .semibold))
-                                            .foregroundStyle(SlackWater.blue)
-                                            .accessibilityLabel("keys.badge.viewable")
-                                    }
-                                    BadgePill(
-                                        text: active
-                                            ? String(localized: "common.active", defaultValue: "Active")
-                                            : String(localized: "common.invalid", defaultValue: "Inactive"),
-                                        tone: active ? .success : .danger
-                                    )
-                                }
-                                Text(client.id)
-                                    .font(SlackType.monoMicro)
-                                    .foregroundStyle(SlackWater.secondary)
-                                ScrollView(.horizontal, showsIndicators: false) {
-                                    HStack(spacing: 4) {
-                                        ForEach(client.scopes, id: \.self) { scope in
-                                            BadgePill(text: scope, tone: .accent, monospaced: true)
+                                VStack(alignment: .leading, spacing: 5) {
+                                    HStack(spacing: 6) {
+                                        Text(client.description ?? client.id)
+                                            .font(.body.weight(active ? .semibold : .regular))
+                                            .foregroundStyle(active ? .primary : .secondary)
+                                            .lineLimit(1)
+                                        Spacer()
+                                        if hasSaved {
+                                            Image(systemName: "lock.fill")
+                                                .font(.caption2.weight(.semibold))
+                                                .foregroundStyle(Color.accentColor)
+                                                .accessibilityLabel("keys.badge.viewable")
                                         }
-                                        ForEach(client.tags, id: \.self) { tag in
-                                            BadgePill(text: tag, tone: .neutral, monospaced: true)
+                                        BadgePill(
+                                            text: active
+                                                ? String(localized: "common.active", defaultValue: "Active")
+                                                : String(localized: "common.invalid", defaultValue: "Inactive"),
+                                            tone: active ? .success : .danger
+                                        )
+                                    }
+                                    Text(client.id)
+                                        .font(.caption2.monospaced())
+                                        .foregroundStyle(.secondary)
+                                    ScrollView(.horizontal, showsIndicators: false) {
+                                        HStack(spacing: 4) {
+                                            ForEach(client.scopes, id: \.self) { scope in
+                                                BadgePill(text: scope, tone: .accent, monospaced: true)
+                                            }
+                                            ForEach(client.tags, id: \.self) { tag in
+                                                BadgePill(text: tag, tone: .neutral, monospaced: true)
+                                            }
                                         }
                                     }
                                 }
+
+                                Image(systemName: "chevron.right")
+                                    .font(.caption.weight(.semibold))
+                                    .foregroundStyle(.tertiary)
                             }
-
-                            Image(systemName: "chevron.right")
-                                .font(.system(size: 11, weight: .semibold))
-                                .foregroundStyle(SlackWater.tertiary)
+                            .padding(.horizontal, 16)
+                            .padding(.vertical, 12)
+                            .contentShape(Rectangle())
                         }
-                        .padding(.horizontal, 14)
-                        .padding(.vertical, 12)
-                        .contentShape(Rectangle())
-                    }
-                    .buttonStyle(SlackQuietButtonStyle())
-                    .contextMenu {
-                        Button { inspectingCredential = .oauth(client) } label: {
-                            Label("keys.action.view", systemImage: "eye")
-                        }
-                        if active {
-                            Button(role: .destructive) { revokingOAuthClient = client } label: {
-                                Label("common.revoke", systemImage: "xmark.shield")
+                        .buttonStyle(.plain)
+                        .contextMenu {
+                            Button { inspectingCredential = .oauth(client) } label: {
+                                Label("keys.action.view", systemImage: "eye")
+                            }
+                            if active {
+                                Button(role: .destructive) { revokingOAuthClient = client } label: {
+                                    Label("common.revoke", systemImage: "xmark.shield")
+                                }
                             }
                         }
                     }
                 }
+                .appleCard()
             }
-            .slackCard()
         }
     }
     #endif
@@ -581,11 +570,13 @@ struct CredentialsHubView: View {
     private var macOSContent: some View {
         VStack(spacing: 0) {
             HStack(spacing: 12) {
-                SlackSegmentedControl(
-                    items: TabKind.allCases,
-                    selection: $selectedTab,
-                    title: \.title
-                )
+                Picker("nav.tab.keys", selection: $selectedTab) {
+                    ForEach(TabKind.allCases) { tab in
+                        Text(tab.title).tag(tab)
+                    }
+                }
+                .pickerStyle(.segmented)
+                .labelsHidden()
                 .frame(maxWidth: 340)
 
                 Spacer()
@@ -595,13 +586,13 @@ struct CredentialsHubView: View {
                 } label: {
                     Label("keys.hub.device_approval", systemImage: "person.badge.key")
                 }
-                .buttonStyle(SlackSecondaryButtonStyle(compact: true))
+                .buttonStyle(.bordered)
+                .controlSize(.small)
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .background(SlackWater.canvas)
 
-            SlackHairline()
+            Divider()
 
             switch selectedTab {
             case .preAuth:
@@ -612,7 +603,6 @@ struct CredentialsHubView: View {
                 OAuthClientsSectionView(showCreateSheet: $showCreateOAuthClient, inspecting: $inspectingCredential)
             }
         }
-        .background(SlackWater.canvas)
     }
     #endif
 }
@@ -655,20 +645,18 @@ private struct APIKeysSectionView: View {
                     description: Text("keys.apikey.empty_mac_desc")
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(SlackWater.canvas)
             } else {
                 Table(sortedKeys) {
                     TableColumn("ID") { key in
                         Text("#\(key.id)")
-                            .font(SlackType.monoMicro)
-                            .foregroundStyle(SlackWater.secondary)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
                     }
                     .width(min: 48, ideal: 60)
 
                     TableColumn("keys.col.api_prefix") { key in
                         Text(key.prefix)
-                            .font(SlackType.monoCaption)
-                            .foregroundStyle(SlackWater.ink)
+                            .font(.callout.monospaced())
                             .textSelection(.enabled)
                     }
                     .width(min: 170, ideal: 240)
@@ -686,7 +674,7 @@ private struct APIKeysSectionView: View {
                     TableColumn("keys.field.created_at") { key in
                         Text(TimeDisplay.absolute(key.createdAt))
                             .font(.caption)
-                            .foregroundStyle(SlackWater.secondary)
+                            .foregroundStyle(.secondary)
                     }
                     .width(min: 130, ideal: 155)
 
@@ -696,8 +684,8 @@ private struct APIKeysSectionView: View {
                                 ? String(localized: "common.permanent", defaultValue: "Never")
                                 : TimeDisplay.absolute(key.expiration)
                         )
-                            .font(.caption)
-                            .foregroundStyle(key.isExpired() ? SlackWater.nowRed : SlackWater.secondary)
+                        .font(.caption)
+                        .foregroundStyle(key.isExpired() ? .red : .secondary)
                     }
                     .width(min: 130, ideal: 155)
 
@@ -726,7 +714,7 @@ private struct APIKeysSectionView: View {
                 }
             }
 
-            SlackHairline()
+            Divider()
 
             HStack {
                 Text(String(localized: "keys.apikey.footer_count", defaultValue: "\(sortedKeys.count) API keys"))
@@ -734,10 +722,10 @@ private struct APIKeysSectionView: View {
                 Text("keys.apikey.footer_warning")
             }
             .font(.caption)
-            .foregroundStyle(SlackWater.secondary)
+            .foregroundStyle(.secondary)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
-            .background(SlackWater.tabBar)
+            .background(.bar)
         }
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
@@ -794,7 +782,6 @@ private struct OAuthClientsSectionView: View {
                     description: Text("keys.oauth.unsupported_desc")
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(SlackWater.canvas)
             } else if store.oauthClients.isEmpty {
                 ContentUnavailableView(
                     "keys.oauth.empty_title",
@@ -802,12 +789,11 @@ private struct OAuthClientsSectionView: View {
                     description: Text("keys.oauth.empty_mac_desc")
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(SlackWater.canvas)
             } else {
                 Table(store.oauthClients) {
                     TableColumn("Client ID") { client in
                         Text(client.id)
-                            .font(SlackType.monoCaption)
+                            .font(.callout.monospaced())
                             .textSelection(.enabled)
                     }
                     .width(min: 110, ideal: 150)
@@ -832,7 +818,7 @@ private struct OAuthClientsSectionView: View {
 
                     TableColumn("Tags") { client in
                         if client.tags.isEmpty {
-                            Text("—").foregroundStyle(SlackWater.tertiary)
+                            Text("—").foregroundStyle(.tertiary)
                         } else {
                             HStack(spacing: 4) {
                                 ForEach(client.tags.prefix(2), id: \.self) { tag in
@@ -943,7 +929,7 @@ private struct CreateAPIKeySheet: View {
                     Section {
                         Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
                             .font(.caption)
-                            .foregroundStyle(SlackWater.nowRed)
+                            .foregroundStyle(.red)
                     }
                 }
 
@@ -952,7 +938,7 @@ private struct CreateAPIKeySheet: View {
                         VStack(alignment: .leading, spacing: 10) {
                             HStack(spacing: 6) {
                                 Image(systemName: "checkmark.seal.fill")
-                                    .foregroundStyle(SlackWater.healthyGreen)
+                                    .foregroundStyle(.green)
                                     .symbolEffect(.bounce, value: secret)
                                 Text("keys.apikey.create.generated_title")
                                     .font(.subheadline.weight(.semibold))
@@ -970,8 +956,6 @@ private struct CreateAPIKeySheet: View {
                 }
             }
             .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
-            .background(SlackWater.canvas.ignoresSafeArea())
             .animation(AppleMotion.smooth, value: createdSecret != nil)
             .navigationTitle("keys.apikey.new_button")
             #if os(iOS)
@@ -993,7 +977,6 @@ private struct CreateAPIKeySheet: View {
                 }
             }
         }
-        .tint(SlackWater.blue)
         #if os(iOS)
         .presentationDragIndicator(.visible)
         #elseif os(macOS)
@@ -1061,10 +1044,9 @@ private struct CreateOAuthClientSheet: View {
                                 }
                                 Text(scope.summary)
                                     .font(.caption)
-                                    .foregroundStyle(SlackWater.secondary)
+                                    .foregroundStyle(.secondary)
                             }
                         }
-                        .tint(SlackWater.blue)
                     }
                 } header: {
                     Text("keys.oauth.create.section_scopes")
@@ -1074,7 +1056,7 @@ private struct CreateOAuthClientSheet: View {
                     Section {
                         Label(errorMessage, systemImage: "exclamationmark.triangle.fill")
                             .font(.caption)
-                            .foregroundStyle(SlackWater.nowRed)
+                            .foregroundStyle(.red)
                     }
                 }
 
@@ -1085,7 +1067,7 @@ private struct CreateOAuthClientSheet: View {
                             HStack {
                                 Text("Client Secret")
                                     .font(.caption.weight(.semibold))
-                                    .foregroundStyle(SlackWater.sunAmber)
+                                    .foregroundStyle(.orange)
                                 Spacer()
                                 AnimatedCopyButton(title: String(localized: "keys.action.copy_secret", defaultValue: "Copy Secret")) {
                                     store.copyToClipboard(secret, label: "OAuth Client Secret")
@@ -1110,8 +1092,6 @@ private struct CreateOAuthClientSheet: View {
                 }
             }
             .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
-            .background(SlackWater.canvas.ignoresSafeArea())
             .animation(AppleMotion.smooth, value: createdClient != nil)
             .navigationTitle("keys.oauth.new_button")
             #if os(iOS)
@@ -1133,7 +1113,6 @@ private struct CreateOAuthClientSheet: View {
                 }
             }
         }
-        .tint(SlackWater.blue)
         #if os(iOS)
         .presentationDragIndicator(.visible)
         #elseif os(macOS)

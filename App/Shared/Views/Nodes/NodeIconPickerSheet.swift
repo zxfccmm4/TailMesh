@@ -88,15 +88,17 @@ struct NodeIconPickerSheet: View {
         NavigationStack {
             VStack(spacing: 0) {
                 previewHeader
-                SlackHairline()
+                Divider()
 
                 ScrollView {
                     VStack(spacing: 16) {
-                        SlackSegmentedControl(
-                            items: SourceTab.allCases,
-                            selection: $sourceTab,
-                            title: \.title
-                        )
+                        Picker("nodes.action.customize_icon", selection: $sourceTab) {
+                            ForEach(SourceTab.allCases) { tab in
+                                Text(tab.title).tag(tab)
+                            }
+                        }
+                        .pickerStyle(.segmented)
+                        .labelsHidden()
 
                         switch sourceTab {
                         case .presets:
@@ -111,7 +113,7 @@ struct NodeIconPickerSheet: View {
                     }
                     .padding(16)
                 }
-                .background(SlackWater.canvas.ignoresSafeArea())
+                .background(AppleSurface.groupedBackground.ignoresSafeArea())
             }
             .animation(AppleMotion.snappy, value: sourceTab)
             .animation(AppleMotion.snappy, value: selectedTint)
@@ -255,7 +257,7 @@ struct NodeIconPickerSheet: View {
             }
             .padding(.horizontal, 12)
             .padding(.vertical, 9)
-            .slackCard(cornerRadius: SlackRadius.control)
+            .appleCard(cornerRadius: AppleRadius.control)
 
             if filteredCategories.isEmpty {
                 ContentUnavailableView(
@@ -322,7 +324,7 @@ struct NodeIconPickerSheet: View {
                         }
                     }
                     .padding(14)
-                    .slackCard(cornerRadius: SlackRadius.card)
+                    .appleCard()
                 }
             }
         }
@@ -377,7 +379,7 @@ struct NodeIconPickerSheet: View {
                 }
             }
             .padding(14)
-            .slackCard(cornerRadius: SlackRadius.card)
+            .appleCard()
 
             // Custom SF Symbol Name Input + Search
             VStack(alignment: .leading, spacing: 10) {
@@ -430,7 +432,7 @@ struct NodeIconPickerSheet: View {
                 }
             }
             .padding(14)
-            .slackCard(cornerRadius: SlackRadius.card)
+            .appleCard()
 
             // Curated SF Symbol Categories
             let query = symbolSearch.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
@@ -479,7 +481,7 @@ struct NodeIconPickerSheet: View {
                         }
                     }
                     .padding(14)
-                    .slackCard(cornerRadius: SlackRadius.card)
+                    .appleCard()
                 }
             }
         }
@@ -680,7 +682,7 @@ struct NodeIconPickerSheet: View {
                 .foregroundStyle(.secondary)
         }
         .padding(14)
-        .slackCard(cornerRadius: SlackRadius.card)
+        .appleCard()
     }
 
     // MARK: - Actions & Initialization

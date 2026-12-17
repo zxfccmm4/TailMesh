@@ -147,7 +147,6 @@ struct ServerEditorSheet: View {
 
                 Section("onboarding.server.section.advanced") {
                     Toggle("onboarding.server.allow_insecure_tls", isOn: $allowInsecureTLS)
-                        .tint(SlackWater.blue)
                     TextField("onboarding.server.magicdns_override_placeholder", text: $magicDNSOverride)
                         .autocorrectionDisabled()
                         #if os(iOS)
@@ -212,8 +211,6 @@ struct ServerEditorSheet: View {
                 }
             }
             .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
-            .background(SlackWater.canvas.ignoresSafeArea())
             .animation(AppleMotion.smooth, value: handshakePhase)
             .navigationTitle(
                 isEditing
@@ -248,7 +245,6 @@ struct ServerEditorSheet: View {
                 }
             }
         }
-        .tint(SlackWater.blue)
         #if os(iOS)
         .presentationDragIndicator(.visible)
         #elseif os(macOS)

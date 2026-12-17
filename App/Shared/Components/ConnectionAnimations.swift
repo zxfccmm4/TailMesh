@@ -1,7 +1,7 @@
 import SwiftUI
 import HeadscaleKit
 
-// MARK: - Single-Point Control Plane Live Dot (Slack Water Crisp Indicator)
+// MARK: - Single-Point GPU-Native Control Plane Live Indicator
 
 struct ControlPlaneLiveDot: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -27,10 +27,10 @@ struct ControlPlaneLiveDot: View {
     }
 }
 
-// MARK: - Indeterminate Activity Strip (Marine Blue Hairline)
+// MARK: - Native Indeterminate Activity Strip
 
 struct InlineActivityBar: View {
-    var tint: Color = SlackWater.blue
+    var tint: Color = .accentColor
 
     var body: some View {
         ProgressView()
@@ -40,7 +40,7 @@ struct InlineActivityBar: View {
     }
 }
 
-// MARK: - Calm Vector Connection Line (Marine Hairline Wire)
+// MARK: - Clean Apple Connection Link Line (AirPort Utility Inspired)
 
 struct ConnectionLinkLine: View {
     enum StateKind: Equatable {
@@ -56,11 +56,11 @@ struct ConnectionLinkLine: View {
 
     private var tint: Color {
         switch state {
-        case .idle: return SlackWater.tertiary
-        case .active: return SlackWater.curve
-        case .probing: return SlackWater.blue
-        case .warning: return SlackWater.sunAmber
-        case .failed: return SlackWater.nowRed
+        case .idle: return .secondary.opacity(0.38)
+        case .active: return .green
+        case .probing: return .accentColor
+        case .warning: return .orange
+        case .failed: return .red
         }
     }
 
@@ -74,7 +74,7 @@ struct ConnectionLinkLine: View {
                 }
 
                 path.stroke(
-                    tint.opacity(state == .active ? 0.85 : 0.55),
+                    tint.opacity(state == .active ? 0.78 : 0.48),
                     style: StrokeStyle(
                         lineWidth: 2,
                         lineCap: .round,
@@ -86,26 +86,29 @@ struct ConnectionLinkLine: View {
             if state == .probing {
                 Image(systemName: "dot.radiowaves.left.and.right")
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(SlackWater.blue)
+                    .foregroundStyle(Color.accentColor)
                     .symbolEffect(.variableColor.iterative, isActive: true)
                     .padding(.horizontal, 5)
                     .padding(.vertical, 2)
-                    .background(SlackWater.surface, in: Capsule())
+                    .background(AppleSurface.cardBackground, in: Capsule())
             } else if state == .active {
-                SlackNowDot(coreSize: 6.5, ringWidth: 1.5, color: SlackWater.curve)
+                Circle()
+                    .fill(tint)
+                    .frame(width: 6, height: 6)
+                    .overlay(Circle().stroke(AppleSurface.cardBackground, lineWidth: 1.5))
             } else if state == .failed {
                 Image(systemName: "xmark")
                     .font(.system(size: 8, weight: .bold))
-                    .foregroundStyle(SlackWater.nowRed)
+                    .foregroundStyle(.red)
                     .padding(3.5)
-                    .background(SlackWater.surface, in: Circle())
+                    .background(AppleSurface.cardBackground, in: Circle())
             }
         }
         .frame(height: 18)
     }
 }
 
-// MARK: - Server Connection Handshake Visual (Used in ServerEditorSheet)
+// MARK: - Server Connection Handshake Visual (ServerEditorSheet)
 
 enum HandshakeVisualPhase: Equatable {
     case idle
@@ -145,18 +148,10 @@ struct ConnectionHandshakeCard: View {
 
     private var statusTint: Color {
         switch phase {
-        case .idle: return SlackWater.secondary
-        case .probing: return SlackWater.blue
-        case .connected: return SlackWater.healthyGreen
-        case .failed: return SlackWater.nowRed
-        }
-    }
-
-    private var statusBadgeBackground: Color {
-        switch phase {
-        case .connected: return SlackWater.windChip.opacity(0.45)
-        case .failed: return SlackWater.lowRed.opacity(0.14)
-        case .idle, .probing: return SlackWater.controlFill
+        case .idle: return .secondary
+        case .probing: return .accentColor
+        case .connected: return .green
+        case .failed: return .red
         }
     }
 
@@ -166,7 +161,7 @@ struct ConnectionHandshakeCard: View {
                 endpointGlyph(
                     symbol: currentDeviceSymbol,
                     label: String(localized: "connection.local_device", defaultValue: "This Device"),
-                    tint: SlackWater.blue,
+                    tint: .accentColor,
                     active: phase == .probing
                 )
 
@@ -179,7 +174,7 @@ struct ConnectionHandshakeCard: View {
                                 ? String(localized: "connection.interrupted", defaultValue: "Interrupted")
                                 : "HTTPS")
                     )
-                    .font(SlackType.monoMicro)
+                    .font(.caption2.monospaced().weight(.medium))
                     .foregroundStyle(statusTint)
                 }
                 .frame(maxWidth: .infinity)
@@ -212,18 +207,15 @@ struct ConnectionHandshakeCard: View {
                 .font(.caption.weight(.semibold))
 
                 Text(statusTitle)
-                    .font(.system(size: 12.5, weight: .medium))
-                    .foregroundStyle(phase == .idle ? SlackWater.secondary : SlackWater.ink)
+                    .font(.caption.weight(.medium))
+                    .foregroundStyle(phase == .idle ? .secondary : statusTint)
                     .lineLimit(1)
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 11)
             .padding(.vertical, 5)
-            .background(
-                statusBadgeBackground,
-                in: RoundedRectangle(cornerRadius: SlackRadius.chip, style: .continuous)
-            )
+            .background(statusTint.opacity(phase == .idle ? 0.08 : 0.12), in: Capsule())
         }
-        .padding(.vertical, 6)
+        .padding(.vertical, 8)
         .animation(AppleMotion.smooth, value: phase)
     }
 
@@ -238,23 +230,22 @@ struct ConnectionHandshakeCard: View {
     private func endpointGlyph(symbol: String, label: String, tint: Color, active: Bool) -> some View {
         VStack(spacing: 6) {
             Image(systemName: symbol)
-                .font(.system(size: 18, weight: .medium))
+                .font(.body.weight(.semibold))
                 .foregroundStyle(tint)
                 .symbolEffect(.pulse, isActive: active)
-                .frame(width: 42, height: 42)
-                .background(SlackWater.blueTint, in: Circle())
-                .overlay(Circle().strokeBorder(SlackWater.hairline, lineWidth: 0.5))
+                .frame(width: 44, height: 44)
+                .background(tint.opacity(0.12), in: Circle())
 
             Text(label)
-                .font(.system(size: 11.5, weight: .medium))
-                .foregroundStyle(SlackWater.secondary)
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(.secondary)
                 .lineLimit(1)
                 .frame(maxWidth: 92)
         }
     }
 }
 
-// MARK: - Single-Node Connection Path Diagram (Used in NodeDetailInspector)
+// MARK: - Single-Node Connection Path Diagram (NodeDetailInspector)
 
 struct NodeConnectionPathCard: View {
     let node: HSNode
@@ -284,59 +275,49 @@ struct NodeConnectionPathCard: View {
 
     var body: some View {
         HStack(spacing: 8) {
-            // Control Plane
             VStack(spacing: 5) {
-                SlackStatusCircle(
-                    systemImage: "network",
-                    iconColor: SlackWater.curve,
-                    fillColor: SlackWater.blueTint,
-                    size: 36
-                )
+                AppleSymbolCircle(systemImage: "network", tint: .blue, size: 38)
                 Text(serverName)
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(SlackWater.secondary)
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.82)
-                    .frame(maxWidth: 86)
+                    .frame(maxWidth: 84)
             }
 
-            // Control -> Node Link
             VStack(spacing: 3) {
                 ConnectionLinkLine(
                     state: isProbing ? .probing : (node.online ? .active : (node.isExpired() ? .failed : .idle))
                 )
                 Text(linkCaption)
-                    .font(.system(size: 11, weight: .medium).monospacedDigit())
-                    .foregroundStyle(node.online ? SlackWater.ink : SlackWater.tertiary)
+                    .font(.caption2.monospacedDigit().weight(.medium))
+                    .foregroundStyle(node.online ? .primary : .tertiary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.85)
             }
             .frame(maxWidth: .infinity)
 
-            // Target Node
             VStack(spacing: 5) {
                 ZStack(alignment: .bottomTrailing) {
                     NodeIconAvatar(
                         node: node,
                         assignment: iconAssignment,
-                        size: 38
+                        size: 40
                     )
                     NodeStatusDot(
                         status: node.status(),
                         size: 9,
-                        ringColor: SlackWater.surface
+                        ringColor: AppleSurface.cardBackground
                     )
                     .offset(x: 2, y: 2)
                 }
                 Text(node.displayName)
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(SlackWater.ink)
+                    .font(.caption2.weight(.semibold))
                     .lineLimit(1)
                     .minimumScaleFactor(0.82)
-                    .frame(maxWidth: 92)
+                    .frame(maxWidth: 88)
             }
 
-            // Optional Route Forwarding Branch
             if let routeSummary = routeSummaryText {
                 let hasPendingOnly = node.approvedRoutes.isEmpty && !node.pendingRoutes.isEmpty
                 VStack(spacing: 3) {
@@ -349,29 +330,28 @@ struct NodeConnectionPathCard: View {
                             ? String(localized: "connection.forwarding.pending", defaultValue: "Pending")
                             : String(localized: "connection.forwarding.active", defaultValue: "Forwarding")
                     )
-                    .font(.system(size: 10.5, weight: .medium))
-                    .foregroundStyle(hasPendingOnly ? SlackWater.sunAmber : SlackWater.secondary)
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(hasPendingOnly ? .orange : .secondary)
                     .lineLimit(1)
                 }
                 .frame(maxWidth: 64)
 
                 VStack(spacing: 5) {
-                    SlackStatusCircle(
+                    AppleSymbolCircle(
                         systemImage: node.isExitNode ? "globe" : "point.3.connected.trianglepath.dotted",
-                        iconColor: hasPendingOnly ? SlackWater.sunAmber : SlackWater.curve,
-                        fillColor: hasPendingOnly ? SlackWater.sunAmber.opacity(0.16) : SlackWater.blueTint,
-                        size: 36
+                        tint: hasPendingOnly ? .orange : .teal,
+                        size: 38
                     )
                     Text(routeSummary)
-                        .font(.system(size: 11, weight: .medium))
-                        .foregroundStyle(SlackWater.secondary)
+                        .font(.caption2.weight(.medium))
+                        .foregroundStyle(.secondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.82)
-                        .frame(maxWidth: 86)
+                        .frame(maxWidth: 84)
                 }
             }
         }
-        .padding(.vertical, 4)
+        .padding(.vertical, 6)
     }
 
     private var linkCaption: String {

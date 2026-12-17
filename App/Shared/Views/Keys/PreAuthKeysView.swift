@@ -44,9 +44,8 @@ struct PreAuthKeysView: View {
             filterStrip
                 .padding(.horizontal, 16)
                 .padding(.vertical, 9)
-                .background(SlackWater.canvas)
 
-            SlackHairline()
+            Divider()
 
             if filteredKeys.isEmpty {
                 ContentUnavailableView(
@@ -61,7 +60,6 @@ struct PreAuthKeysView: View {
                     )
                 )
                 .frame(maxWidth: .infinity, maxHeight: .infinity)
-                .background(SlackWater.canvas)
             } else {
                 #if os(macOS)
                 macOSTable
@@ -114,17 +112,17 @@ struct PreAuthKeysView: View {
     }
 
     private var filterStrip: some View {
-        SlackFilterRail(spacing: 6) {
+        AppleFilterRail(spacing: 6) {
             ForEach(KeyFilter.allCases) { item in
                 let dot: Color? = {
                     switch item {
                     case .all: return nil
-                    case .active: return SlackWater.healthyGreen
-                    case .used: return SlackWater.tertiary
-                    case .expired: return SlackWater.nowRed
+                    case .active: return .green
+                    case .used: return .secondary
+                    case .expired: return .red
                     }
                 }()
-                SlackFilterChip(
+                AppleFilterChip(
                     title: item.title,
                     count: count(for: item),
                     dotColor: dot,
@@ -141,15 +139,14 @@ struct PreAuthKeysView: View {
         Table(filteredKeys) {
             TableColumn("ID") { key in
                 Text("#\(key.id)")
-                    .font(SlackType.monoMicro)
-                    .foregroundStyle(SlackWater.secondary)
+                    .font(.caption.monospaced())
+                    .foregroundStyle(.secondary)
             }
             .width(min: 46, ideal: 56)
 
             TableColumn("keys.col.prefix") { key in
                 Text(key.displayPrefix.isEmpty ? "—" : key.displayPrefix)
-                    .font(SlackType.monoCaption)
-                    .foregroundStyle(SlackWater.ink)
+                    .font(.callout.monospaced())
                     .textSelection(.enabled)
             }
             .width(min: 150, ideal: 210)
@@ -177,7 +174,7 @@ struct PreAuthKeysView: View {
 
             TableColumn("nodes.field.acl_tags") { key in
                 if key.aclTags.isEmpty {
-                    Text("—").foregroundStyle(SlackWater.tertiary)
+                    Text("—").foregroundStyle(.tertiary)
                 } else {
                     HStack(spacing: 4) {
                         ForEach(key.aclTags.prefix(2), id: \.self) { tag in
@@ -199,7 +196,7 @@ struct PreAuthKeysView: View {
             TableColumn("keys.field.expires_at") { key in
                 Text(TimeDisplay.absolute(key.expiration))
                     .font(.caption)
-                    .foregroundStyle(SlackWater.secondary)
+                    .foregroundStyle(.secondary)
             }
             .width(min: 130, ideal: 155)
 
@@ -233,46 +230,45 @@ struct PreAuthKeysView: View {
         ScrollView {
             LazyVStack(spacing: 0) {
                 ForEach(Array(filteredKeys.enumerated()), id: \.element.id) { idx, key in
-                    if idx > 0 { SlackHairline(leadingInset: 16) }
+                    if idx > 0 { AppleDivider(leadingInset: 16) }
                     VStack(alignment: .leading, spacing: 5) {
                         HStack {
                             Text("#\(key.id)")
-                                .font(SlackType.monoMicro)
-                                .foregroundStyle(SlackWater.secondary)
+                                .font(.caption2.monospaced())
+                                .foregroundStyle(.secondary)
                             Text(key.user?.primaryLabel ?? "—")
-                                .font(SlackType.primaryRow)
-                                .foregroundStyle(SlackWater.ink)
+                                .font(.body.weight(.semibold))
                             Spacer()
                             PreAuthStatusBadge(status: key.status())
                         }
                         Text(key.displayPrefix.isEmpty ? "—" : key.displayPrefix)
-                            .font(SlackType.monoCaption)
-                            .foregroundStyle(SlackWater.secondary)
+                            .font(.caption.monospaced())
+                            .foregroundStyle(.secondary)
                     }
-                    .padding(.horizontal, 14)
+                    .padding(.horizontal, 16)
                     .padding(.vertical, 12)
                 }
             }
-            .slackCard()
+            .appleCard()
             .padding(16)
         }
-        .background(SlackWater.canvas)
+        .background(AppleSurface.groupedBackground)
     }
     #endif
 
     private var footerNotice: some View {
         VStack(spacing: 0) {
-            SlackHairline()
+            Divider()
             HStack {
                 Text(String(localized: "keys.preauth.footer_count", defaultValue: "\(filteredKeys.count) key records"))
                 Spacer()
                 Text("keys.preauth.footer_mac_hint")
             }
             .font(.caption)
-            .foregroundStyle(SlackWater.secondary)
+            .foregroundStyle(.secondary)
             .padding(.horizontal, 16)
             .padding(.vertical, 8)
-            .background(SlackWater.tabBar)
+            .background(.bar)
         }
     }
 

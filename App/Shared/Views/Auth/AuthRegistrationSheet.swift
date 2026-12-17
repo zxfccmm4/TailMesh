@@ -35,11 +35,13 @@ struct AuthRegistrationSheet: View {
         NavigationStack {
             Form {
                 Section {
-                    SlackSegmentedControl(
-                        items: Mode.allCases,
-                        selection: $mode,
-                        title: \.title
-                    )
+                    Picker("auth.title", selection: $mode) {
+                        ForEach(Mode.allCases) { item in
+                            Text(item.title).tag(item)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
                     .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 4, trailing: 0))
                     .listRowBackground(Color.clear)
                 }
@@ -159,8 +161,6 @@ struct AuthRegistrationSheet: View {
                 }
             }
             .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
-            .background(SlackWater.canvas.ignoresSafeArea())
             .animation(AppleMotion.smooth, value: mode)
             .animation(AppleMotion.smooth, value: isSubmitting)
             .animation(AppleMotion.smooth, value: registeredNode?.id)
@@ -208,7 +208,6 @@ struct AuthRegistrationSheet: View {
                 }
             }
         }
-        .tint(SlackWater.blue)
         #if os(iOS)
         .presentationDragIndicator(.visible)
         #elseif os(macOS)

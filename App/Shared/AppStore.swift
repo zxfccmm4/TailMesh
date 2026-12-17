@@ -1134,7 +1134,7 @@ final class AppStore {
         let serverID = UUID()
         let profile = ServerProfile(
             id: serverID,
-            name: "Port Maren Mesh",
+            name: "Home Lab Mesh",
             baseURLString: "https://hs.internal.example.net",
             badgeColor: .blue
         )

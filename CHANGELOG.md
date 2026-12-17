@@ -4,6 +4,16 @@ All notable changes to **TailMesh** are documented in this file.
 
 **English** · [简体中文](./CHANGELOG.zh-CN.md)
 
+## v0.7.0 - 2026-12-17
+
+### Features
+- **Authentic Apple HIG Visual System Redesign (iOS 26 / macOS 26 Tahoe)**: Rebuilt every view around first-party Apple design principles and authentic System Blue (`#007AFF` / Dark `#0A84FF`), separating system chrome (native iOS 26 Liquid Glass TabBar, toolbars, full-screen topology HUD, floating Toast, and App Lock) from clean contrast-driven content surfaces (`#FFFFFF` cards on `#F2F2F7` grouped canvas in Light Mode; `#1C1C1E` on true `#000000` OLED black in Dark Mode) with zero artificial borders or custom non-Apple skins.
+- **Reminders-Style 2×2 Interactive Metric Tiles & Contacts-Style Node Detail**: Upgraded the iOS Nodes overview with Large Titles + native `.navigationSubtitle`, calm control-plane telemetry strip, interactive 2×2 `AppleMetricTile` grid (Online, tap-to-probe Latency, Exit Node, Pending), and solid content-layer filter pills; redesigned `NodeDetailInspector` with a centered device hero, 4 discrete quick-action tiles, clean connection path visualization, and full-screen focus (hiding the TabBar when pushed).
+- **Native Routes Topology, Credentials Hub & Settings Hierarchy**: Upgraded Routes with a neutral Freeform-style dot-grid topology card and Apple Maps–style full-screen `GlassEffectContainer` HUD; moved Credentials Hub, Policy Editor, Node Icon Picker, and Auth Registration to native `.pickerStyle(.segmented)` and restrained SF Symbol hierarchy (`AppleSymbolCircle` / `AppleRowSymbol`); redesigned System & Users with an Apple Account–style Control Plane identity card, AI Assistant row, and grouped settings cards.
+
+### Improvements
+- **Cohesive Polish Across Onboarding, Modals, macOS Menu Bar & Widgets**: Rebuilt Welcome Onboarding in Apple's frameless plain-background feature list pattern with a pinned full-width primary CTA; restored native grouped `.formStyle(.grouped)` sheets, translucent macOS sidebar & menu bar styling, and adaptive `.containerBackground(.fill.tertiary, for: .widget)` + `.widgetAccentable()` WidgetKit cards across Light, Dark, Clear, and Tinted Home Screen appearances.
+
 ## v0.6.0 - 2026-12-17
 
 ### Features

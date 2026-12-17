@@ -69,9 +69,7 @@ struct PolicyEditorView: View {
             #endif
         }
         .navigationTitle("nav.tab.policy")
-        #if os(macOS)
         .navigationSubtitle(navigationSubtitleText)
-        #endif
         .toolbar {
             ToolbarItemGroup(placement: .primaryAction) {
                 Button {
@@ -157,12 +155,12 @@ struct PolicyEditorView: View {
         }
     }
 
-    // MARK: - iOS Slack Water Policy Editor
+    // MARK: - iOS Apple HIG Policy Editor
 
     #if os(iOS)
     private var iOSContent: some View {
         VStack(spacing: 12) {
-            // Compact Status & View Switcher Strip
+            // Compact Status & View Switcher Card
             VStack(spacing: 10) {
                 HStack(spacing: 8) {
                     let mode = store.overview?.config?.policyMode ?? "database"
@@ -175,8 +173,8 @@ struct PolicyEditorView: View {
                     )
 
                     Text(String(localized: "policy.line_count", defaultValue: "\(lineCount) lines"))
-                        .font(.system(size: 12.5, weight: .medium).monospacedDigit())
-                        .foregroundStyle(SlackWater.secondary)
+                        .font(.caption.monospacedDigit())
+                        .foregroundStyle(.secondary)
                         .contentTransition(.numericText())
 
                     Spacer()
@@ -196,11 +194,13 @@ struct PolicyEditorView: View {
                 }
 
                 HStack(spacing: 8) {
-                    SlackSegmentedControl(
-                        items: EditorTab.allCases,
-                        selection: $editorTab,
-                        title: \.title
-                    )
+                    Picker("policy.tab.diff", selection: $editorTab) {
+                        ForEach(EditorTab.allCases) { tab in
+                            Text(tab.title).tag(tab)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
 
                     Menu {
                         Button {
@@ -237,9 +237,9 @@ struct PolicyEditorView: View {
                         }
                     } label: {
                         Image(systemName: "ellipsis.circle")
-                            .font(.system(size: 20, weight: .regular))
-                            .foregroundStyle(SlackWater.blue)
-                            .frame(width: 36, height: 36)
+                            .font(.title3)
+                            .foregroundStyle(Color.accentColor)
+                            .frame(width: 34, height: 34)
                     }
                 }
 
@@ -249,18 +249,18 @@ struct PolicyEditorView: View {
                 }
             }
             .padding(14)
-            .slackCard()
-            .padding(.horizontal, SlackSpacing.screenMargin)
-            .padding(.top, 10)
+            .appleCard()
+            .padding(.horizontal, 16)
+            .padding(.top, 8)
 
             // Validation Banner
             if let checkStatus {
                 validationBanner(checkStatus)
-                    .padding(.horizontal, SlackSpacing.screenMargin)
+                    .padding(.horizontal, 16)
                     .transition(.move(edge: .top).combined(with: .opacity))
             }
 
-            // Crisp White 18pt HuJSON Code / Diff Surface Card
+            // Monospaced Code / Diff Editor Card
             Group {
                 if store.isLoadingPolicy && draftPolicy.isEmpty {
                     ProgressView("policy.loading")
@@ -269,7 +269,6 @@ struct PolicyEditorView: View {
                     ZStack(alignment: .topLeading) {
                         TextEditor(text: $draftPolicy)
                             .font(.system(size: 13.5, weight: .regular, design: .monospaced))
-                            .foregroundStyle(SlackWater.ink)
                             .scrollContentBackground(.hidden)
                             .autocorrectionDisabled()
                             .textInputAutocapitalization(.never)
@@ -282,21 +281,21 @@ struct PolicyEditorView: View {
                         if draftPolicy.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
                             VStack(spacing: 12) {
                                 Image(systemName: "shield.lefthalf.filled")
-                                    .font(.system(size: 30, weight: .regular))
-                                    .foregroundStyle(SlackWater.tertiary)
+                                    .font(.title)
+                                    .foregroundStyle(.tertiary)
                                 Text("policy.empty.title")
-                                    .font(.system(size: 15, weight: .semibold))
-                                    .foregroundStyle(SlackWater.text)
+                                    .font(.headline)
                                 Text("policy.empty.desc")
-                                    .font(SlackType.meta)
-                                    .foregroundStyle(SlackWater.secondary)
+                                    .font(.footnote)
+                                    .foregroundStyle(.secondary)
                                     .multilineTextAlignment(.center)
                                     .frame(maxWidth: 260)
                                 if !isFilePolicyMode {
                                     Button("policy.action.insert_standard_template") {
                                         insertStarterTemplateIfEmpty()
                                     }
-                                    .buttonStyle(SlackPrimaryButtonStyle(compact: true))
+                                    .buttonStyle(.borderedProminent)
+                                    .controlSize(.small)
                                 }
                             }
                             .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -307,19 +306,19 @@ struct PolicyEditorView: View {
                 }
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .slackCard()
-            .padding(.horizontal, SlackSpacing.screenMargin)
+            .appleCard()
+            .padding(.horizontal, 16)
             .padding(.bottom, 12)
         }
-        .background(SlackWater.canvas.ignoresSafeArea())
-        .navigationBarTitleDisplayMode(.inline)
+        .background(AppleSurface.groupedBackground.ignoresSafeArea())
+        .navigationBarTitleDisplayMode(.large)
         .animation(AppleMotion.snappy, value: editorTab)
         .animation(AppleMotion.smooth, value: checkStatus)
         .animation(AppleMotion.smooth, value: isChecking || isPublishing)
     }
     #endif
 
-    // MARK: - macOS Slack Water Policy Editor
+    // MARK: - macOS Apple HIG Policy Editor
 
     #if os(macOS)
     private var macOSContent: some View {
@@ -337,12 +336,12 @@ struct PolicyEditorView: View {
                     if let updated = store.currentPolicy?.updatedAt {
                         Text(String(localized: "policy.server_updated_at", defaultValue: "Server updated \(TimeDisplay.absolute(updated))"))
                             .font(.caption)
-                            .foregroundStyle(SlackWater.secondary)
+                            .foregroundStyle(.secondary)
                     }
 
                     Text("· \(String(localized: "policy.line_count", defaultValue: "\(lineCount) lines"))")
                         .font(.caption.monospacedDigit())
-                        .foregroundStyle(SlackWater.secondary)
+                        .foregroundStyle(.secondary)
 
                     Spacer()
 
@@ -358,7 +357,8 @@ struct PolicyEditorView: View {
                                 draftPolicy = serverPolicyText
                                 checkStatus = nil
                             }
-                            .buttonStyle(SlackSecondaryButtonStyle(compact: true))
+                            .buttonStyle(.bordered)
+                            .controlSize(.small)
                         }
                     } else {
                         BadgePill(text: String(localized: "policy.badge.synced_with_server", defaultValue: "Synced with server"), tone: .neutral, icon: "checkmark")
@@ -366,17 +366,19 @@ struct PolicyEditorView: View {
                 }
 
                 HStack(spacing: 12) {
-                    SlackSegmentedControl(
-                        items: EditorTab.allCases,
-                        selection: $editorTab,
-                        title: \.title
-                    )
+                    Picker("policy.tab.diff", selection: $editorTab) {
+                        ForEach(EditorTab.allCases) { tab in
+                            Text(tab.title).tag(tab)
+                        }
+                    }
+                    .pickerStyle(.segmented)
+                    .labelsHidden()
                     .frame(maxWidth: 210)
 
                     if isFilePolicyMode {
                         Label("policy.file_mode_readonly_hint", systemImage: "lock.fill")
                             .font(.caption)
-                            .foregroundStyle(SlackWater.sunAmber)
+                            .foregroundStyle(.orange)
                     } else {
                         AnimatedCopyButton(title: String(localized: "policy.action.copy_hujson", defaultValue: "Copy HuJSON")) {
                             store.copyToClipboard(draftPolicy, label: String(localized: "nav.section.policy", defaultValue: "ACL Policy"))
@@ -385,7 +387,8 @@ struct PolicyEditorView: View {
                         Button("policy.action.insert_template") {
                             insertStarterTemplateIfEmpty()
                         }
-                        .buttonStyle(SlackSecondaryButtonStyle(compact: true))
+                        .buttonStyle(.bordered)
+                        .controlSize(.small)
                         .disabled(!draftPolicy.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                     }
 
@@ -398,39 +401,35 @@ struct PolicyEditorView: View {
             }
             .padding(.horizontal, 16)
             .padding(.vertical, 10)
-            .background(SlackWater.canvas)
 
-            SlackHairline()
+            Divider()
 
             if store.isLoadingPolicy && draftPolicy.isEmpty {
                 ProgressView("policy.loading")
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                    .background(SlackWater.surface)
+                    .background(AppleSurface.cardBackground)
             } else if editorTab == .edit {
                 TextEditor(text: $draftPolicy)
                     .font(.system(.callout, design: .monospaced))
-                    .foregroundStyle(SlackWater.ink)
                     .scrollContentBackground(.hidden)
                     .autocorrectionDisabled()
                     .disabled(isFilePolicyMode)
                     .padding(14)
-                    .background(SlackWater.surface)
+                    .background(AppleSurface.cardBackground)
                     .onChange(of: draftPolicy) { _, _ in
                         if checkStatus != nil { checkStatus = nil }
                     }
             } else {
                 PolicyDiffScrollView(diff: diffResult)
-                    .background(SlackWater.surface)
+                    .background(AppleSurface.cardBackground)
             }
 
             if let checkStatus {
                 validationBanner(checkStatus)
                     .padding(12)
-                    .background(SlackWater.canvas)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
-        .background(SlackWater.canvas)
         .animation(AppleMotion.smooth, value: checkStatus)
     }
     #endif
@@ -439,22 +438,25 @@ struct PolicyEditorView: View {
 
     @ViewBuilder
     private func validationBanner(_ status: CheckStatus) -> some View {
+        let isPassed: Bool = {
+            if case .passed = status { return true }
+            return false
+        }()
+
         HStack(spacing: 10) {
             switch status {
             case .passed:
                 Image(systemName: "checkmark.shield.fill")
-                    .foregroundStyle(SlackWater.healthyGreen)
+                    .foregroundStyle(.green)
                     .symbolEffect(.bounce, value: status)
                 Text("policy.validation.passed_banner")
-                    .font(.system(size: 13.5, weight: .medium))
-                    .foregroundStyle(SlackWater.ink)
+                    .font(.subheadline.weight(.medium))
             case .failed(let message):
                 Image(systemName: "exclamationmark.triangle.fill")
-                    .foregroundStyle(SlackWater.nowRed)
+                    .foregroundStyle(.red)
                     .symbolEffect(.bounce, value: status)
                 Text(message)
-                    .font(SlackType.monoCaption)
-                    .foregroundStyle(SlackWater.ink)
+                    .font(.caption.monospaced())
                     .textSelection(.enabled)
             }
             Spacer()
@@ -463,18 +465,16 @@ struct PolicyEditorView: View {
             } label: {
                 Image(systemName: "xmark")
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(SlackWater.secondary)
+                    .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
         }
         .padding(.horizontal, 14)
         .padding(.vertical, 10)
-        .slackBanner(fill: {
-            switch status {
-            case .passed: return SlackWater.windChip.opacity(0.35)
-            case .failed: return SlackWater.lowRed.opacity(0.14)
-            }
-        }())
+        .appleCard(
+            cornerRadius: AppleRadius.tile,
+            background: isPassed ? Color.green.opacity(0.12) : Color.red.opacity(0.12)
+        )
     }
 
     // MARK: - Actions
@@ -569,19 +569,19 @@ struct PolicyDiffScrollView: View {
                         HStack(spacing: 8) {
                             Text(line.oldLineNumber.map(String.init) ?? "")
                                 .frame(width: 30, alignment: .trailing)
-                                .foregroundStyle(SlackWater.tertiary)
+                                .foregroundStyle(.tertiary)
                             Text(line.newLineNumber.map(String.init) ?? "")
                                 .frame(width: 30, alignment: .trailing)
-                                .foregroundStyle(SlackWater.tertiary)
+                                .foregroundStyle(.tertiary)
                             Rectangle()
-                                .fill(SlackWater.hairline)
+                                .fill(AppleSurface.separator.opacity(0.45))
                                 .frame(width: 0.5)
                                 .padding(.vertical, -2)
                             Text(prefixSymbol(for: line.kind))
                                 .frame(width: 14, alignment: .center)
                                 .foregroundStyle(accentColor(for: line.kind))
                             Text(line.text.isEmpty ? " " : line.text)
-                                .foregroundStyle(SlackWater.ink)
+                                .foregroundStyle(.primary)
                                 .textSelection(.enabled)
                         }
                         .font(.system(.caption, design: .monospaced))
@@ -606,17 +606,17 @@ struct PolicyDiffScrollView: View {
 
     private func accentColor(for kind: PolicyDiffLine.Kind) -> Color {
         switch kind {
-        case .context: return SlackWater.secondary
-        case .added: return SlackWater.healthyGreen
-        case .removed: return SlackWater.nowRed
+        case .context: return .secondary
+        case .added: return .green
+        case .removed: return .red
         }
     }
 
     private func backgroundColor(for kind: PolicyDiffLine.Kind) -> Color {
         switch kind {
         case .context: return .clear
-        case .added: return SlackWater.windChip.opacity(0.28)
-        case .removed: return SlackWater.lowRed.opacity(0.14)
+        case .added: return Color.green.opacity(0.11)
+        case .removed: return Color.red.opacity(0.11)
         }
     }
 }
@@ -636,24 +636,23 @@ private struct PublishPolicyConfirmSheet: View {
                 HStack(spacing: 10) {
                     Image(systemName: "checkmark.shield.fill")
                         .font(.title3)
-                        .foregroundStyle(SlackWater.healthyGreen)
+                        .foregroundStyle(.green)
                     VStack(alignment: .leading, spacing: 2) {
                         Text("policy.publish_confirm.dry_run_passed")
                             .font(.subheadline.weight(.semibold))
-                            .foregroundStyle(SlackWater.ink)
                         Text(
                             String(
                                 localized: "policy.publish_confirm.summary",
                                 defaultValue: "Confirming will apply these changes to all online nodes (+\(diff.addedCount) / -\(diff.removedCount) lines)."
                             )
                         )
-                            .font(.caption)
-                            .foregroundStyle(SlackWater.secondary)
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                     }
                     Spacer()
                 }
                 .padding(14)
-                .background(SlackWater.windChip.opacity(0.32))
+                .background(Color.green.opacity(0.10))
 
                 if isPublishing {
                     InlineActivityBar()
@@ -661,9 +660,9 @@ private struct PublishPolicyConfirmSheet: View {
                         .padding(.vertical, 6)
                 }
 
-                SlackHairline()
+                Divider()
                 PolicyDiffScrollView(diff: diff)
-                    .background(SlackWater.surface)
+                    .background(AppleSurface.cardBackground)
             }
             .navigationTitle("policy.publish_confirm.title")
             #if os(iOS)
@@ -685,7 +684,6 @@ private struct PublishPolicyConfirmSheet: View {
                 }
             }
         }
-        .tint(SlackWater.blue)
         #if os(iOS)
         .presentationDragIndicator(.visible)
         #elseif os(macOS)
@@ -719,7 +717,6 @@ private struct PolicyHistorySheet: View {
                         systemImage: "clock.arrow.circlepath",
                         description: Text("policy.history.empty_desc")
                     )
-                    .background(SlackWater.canvas)
                 } else {
                     #if os(macOS)
                     HSplitView {
@@ -729,39 +726,34 @@ private struct PolicyHistorySheet: View {
                             .frame(minWidth: 380)
                     }
                     #else
-                    ScrollView {
-                        LazyVStack(spacing: 0) {
-                            ForEach(Array(revisions.enumerated()), id: \.element.id) { idx, rev in
-                                if idx > 0 { SlackHairline(leadingInset: 16) }
-                                VStack(alignment: .leading, spacing: 8) {
-                                    HStack {
-                                        Text(rev.note)
-                                            .font(SlackType.primaryRow)
-                                            .foregroundStyle(SlackWater.ink)
-                                        Spacer()
-                                        Text(TimeDisplay.absolute(rev.savedAt))
-                                            .font(.caption)
-                                            .foregroundStyle(SlackWater.secondary)
-                                    }
-                                    HStack {
-                                        let count = rev.policy.components(separatedBy: .newlines).count
-                                        Label(String(localized: "policy.line_count", defaultValue: "\(count) lines"), systemImage: "doc.text")
-                                            .font(.caption)
-                                            .foregroundStyle(SlackWater.secondary)
-                                        Spacer()
-                                        Button("policy.history.load_into_editor") {
-                                            onRestore(rev.policy)
-                                        }
-                                        .buttonStyle(SlackSecondaryButtonStyle(compact: true))
-                                    }
+                    List {
+                        ForEach(revisions) { rev in
+                            VStack(alignment: .leading, spacing: 8) {
+                                HStack {
+                                    Text(rev.note)
+                                        .font(.body.weight(.semibold))
+                                    Spacer()
+                                    Text(TimeDisplay.absolute(rev.savedAt))
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
                                 }
-                                .padding(14)
+                                HStack {
+                                    let count = rev.policy.components(separatedBy: .newlines).count
+                                    Label(String(localized: "policy.line_count", defaultValue: "\(count) lines"), systemImage: "doc.text")
+                                        .font(.caption)
+                                        .foregroundStyle(.secondary)
+                                    Spacer()
+                                    Button("policy.history.load_into_editor") {
+                                        onRestore(rev.policy)
+                                    }
+                                    .buttonStyle(.bordered)
+                                    .controlSize(.small)
+                                }
                             }
+                            .padding(.vertical, 4)
                         }
-                        .slackCard()
-                        .padding(16)
                     }
-                    .background(SlackWater.canvas.ignoresSafeArea())
+                    .listStyle(.insetGrouped)
                     #endif
                 }
             }
@@ -779,7 +771,7 @@ private struct PolicyHistorySheet: View {
                         Button("policy.history.load_selected") {
                             onRestore(rev.policy)
                         }
-                        .buttonStyle(SlackPrimaryButtonStyle(compact: true))
+                        .buttonStyle(.borderedProminent)
                     }
                 }
                 #endif
@@ -788,7 +780,6 @@ private struct PolicyHistorySheet: View {
                 selectedID = revisions.first?.id
             }
         }
-        .tint(SlackWater.blue)
         #if os(iOS)
         .presentationDragIndicator(.visible)
         #elseif os(macOS)
@@ -803,7 +794,7 @@ private struct PolicyHistorySheet: View {
                     .font(.subheadline.weight(.medium))
                 Text(TimeDisplay.absolute(rev.savedAt))
                     .font(.caption2)
-                    .foregroundStyle(SlackWater.secondary)
+                    .foregroundStyle(.secondary)
             }
             .padding(.vertical, 2)
             .tag(rev.id)
@@ -817,14 +808,13 @@ private struct PolicyHistorySheet: View {
                 HStack {
                     Text("policy.history.diff_hint")
                         .font(.caption)
-                        .foregroundStyle(SlackWater.secondary)
+                        .foregroundStyle(.secondary)
                     Spacer()
                 }
                 .padding(10)
-                .background(SlackWater.canvas)
-                SlackHairline()
+                Divider()
                 PolicyDiffScrollView(diff: PolicyDiffEngine.diff(old: currentDraft, new: rev.policy))
-                    .background(SlackWater.surface)
+                    .background(AppleSurface.cardBackground)
             }
         } else {
             ContentUnavailableView("policy.history.select_snapshot", systemImage: "doc.text.magnifyingglass")

@@ -1,57 +1,6 @@
 import HeadscaleKit
 import SwiftUI
 import WidgetKit
-#if os(iOS)
-import UIKit
-#elseif os(macOS)
-import AppKit
-#endif
-
-// MARK: - Slack Water Widget Palette (Exact DESIGN.md Tokens)
-
-private enum WidgetSlack {
-    static func adaptive(light: UInt32, dark: UInt32, opacity: Double = 1.0) -> Color {
-        #if os(iOS)
-        return Color(uiColor: UIColor { traits in
-            let hex = traits.userInterfaceStyle == .dark ? dark : light
-            return UIColor(
-                red: CGFloat((hex >> 16) & 0xFF) / 255.0,
-                green: CGFloat((hex >> 8) & 0xFF) / 255.0,
-                blue: CGFloat(hex & 0xFF) / 255.0,
-                alpha: opacity
-            )
-        })
-        #elseif os(macOS)
-        return Color(nsColor: NSColor(name: nil) { appearance in
-            let isDark = appearance.bestMatch(from: [.darkAqua, .aqua]) == .darkAqua
-            let hex = isDark ? dark : light
-            return NSColor(
-                srgbRed: CGFloat((hex >> 16) & 0xFF) / 255.0,
-                green: CGFloat((hex >> 8) & 0xFF) / 255.0,
-                blue: CGFloat(hex & 0xFF) / 255.0,
-                alpha: opacity
-            )
-        })
-        #endif
-    }
-
-    static let canvas = adaptive(light: 0xF4F4F1, dark: 0x0B1118)
-    static let surface = adaptive(light: 0xFFFFFF, dark: 0x16202B)
-    static let ink = adaptive(light: 0x0E0F11, dark: 0xF2F4F6)
-    static let secondary = adaptive(light: 0x74777D, dark: 0x8D97A2)
-    static let tertiary = adaptive(light: 0xA9ACB1, dark: 0x5D6772)
-    static let hairline = adaptive(light: 0xE2E2DE, dark: 0x25313D)
-    static let blue = adaptive(light: 0x2C86E0, dark: 0x4A9DF0)
-    static let curve = adaptive(light: 0x1D4FA6, dark: 0x6FA8F5)
-    static let fillTop = adaptive(light: 0xA8CDEA, dark: 0x1C4A77)
-    static let fillBottom = adaptive(light: 0xCFE3F2, dark: 0x12304F)
-    static let nowRed = adaptive(light: 0xE4493B, dark: 0xF05A4C)
-    static let healthyGreen = adaptive(light: 0x238A55, dark: 0x4BD08A)
-    static let sunAmber = adaptive(light: 0xD98B16, dark: 0xF4A72A)
-    static let navyTop = Color(red: 13 / 255, green: 59 / 255, blue: 99 / 255)
-    static let navyBottom = Color(red: 9 / 255, green: 44 / 255, blue: 76 / 255)
-    static let navyGlyph = Color(red: 124 / 255, green: 196 / 255, blue: 244 / 255)
-}
 
 // MARK: - Timeline Entry & Provider
 
@@ -89,7 +38,7 @@ struct TailMeshTimelineProvider: TimelineProvider {
     }
 }
 
-// MARK: - Widget Definition
+// MARK: - Widget Definition (Authentic iOS 26 / macOS 26 Adaptive WidgetKit)
 
 struct TailMeshStatusWidget: Widget {
     let kind: String = "TailMeshStatusWidget"
@@ -97,7 +46,7 @@ struct TailMeshStatusWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: kind, provider: TailMeshTimelineProvider()) { entry in
             TailMeshWidgetEntryView(entry: entry)
-                .containerBackground(WidgetSlack.canvas, for: .widget)
+                .containerBackground(.fill.tertiary, for: .widget)
         }
         .configurationDisplayName("widget.display_name")
         .description("widget.description")
@@ -153,24 +102,24 @@ private struct TailMeshWidgetEntryView: View {
         .widgetURL(deepLinkURL)
     }
 
-    // MARK: Small (Slack Water Paper + Giant Neutral Figure + Mini Tide Wave)
+    // MARK: Small
 
     private var smallView: some View {
         let s = entry.summary
         return VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 5) {
                 Circle()
-                    .fill(s.healthy ? WidgetSlack.healthyGreen : WidgetSlack.nowRed)
+                    .fill(s.healthy ? Color.green : Color.red)
                     .frame(width: 7, height: 7)
                     .widgetAccentable()
                 Text(s.serverName)
-                    .font(.system(size: 12, weight: .semibold))
-                    .foregroundStyle(WidgetSlack.ink)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(.primary)
                     .lineLimit(1)
                 Spacer(minLength: 2)
                 Image(systemName: "network")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(WidgetSlack.blue)
+                    .font(.caption.weight(.semibold))
+                    .foregroundStyle(Color.accentColor)
                     .widgetAccentable()
             }
 
@@ -179,21 +128,19 @@ private struct TailMeshWidgetEntryView: View {
             VStack(alignment: .leading, spacing: 2) {
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
                     Text("\(s.onlineNodes)")
-                        .font(.system(size: 36, weight: .medium).monospacedDigit())
-                        .tracking(-1)
-                        .foregroundStyle(WidgetSlack.ink)
+                        .font(.system(size: 36, weight: .bold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(.primary)
                     Text("/ \(s.totalNodes)")
-                        .font(.system(size: 15, weight: .regular).monospacedDigit())
-                        .foregroundStyle(WidgetSlack.secondary)
+                        .font(.system(size: 15, weight: .medium, design: .rounded).monospacedDigit())
+                        .foregroundStyle(.secondary)
                 }
 
                 Text("widget.online_nodes")
-                    .font(.system(size: 11))
-                    .foregroundStyle(WidgetSlack.secondary)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
             }
 
-            miniWaveAccent(ratio: s.totalNodes > 0 ? Double(s.onlineNodes) / Double(s.totalNodes) : 0.7)
-                .frame(height: 24)
+            availabilityBar(online: s.onlineNodes, total: s.totalNodes, healthy: s.healthy)
 
             HStack(spacing: 6) {
                 if s.pendingRoutes > 0 {
@@ -201,16 +148,17 @@ private struct TailMeshWidgetEntryView: View {
                         String(localized: "widget.pending_routes_compact", defaultValue: "\(s.pendingRoutes) pending"),
                         systemImage: "exclamationmark.triangle.fill"
                     )
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(WidgetSlack.sunAmber)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.orange)
+                    .widgetAccentable()
                     .lineLimit(1)
                 } else {
                     Label(
                         String(localized: "widget.exit_nodes_compact", defaultValue: "\(s.exitNodes) exit"),
                         systemImage: "globe"
                     )
-                    .font(.system(size: 11, weight: .medium))
-                    .foregroundStyle(WidgetSlack.secondary)
+                    .font(.caption2.weight(.medium))
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
                 }
             }
@@ -226,11 +174,12 @@ private struct TailMeshWidgetEntryView: View {
             VStack(alignment: .leading, spacing: 5) {
                 HStack(spacing: 5) {
                     Circle()
-                        .fill(s.healthy ? WidgetSlack.healthyGreen : WidgetSlack.nowRed)
+                        .fill(s.healthy ? Color.green : Color.red)
                         .frame(width: 7, height: 7)
+                        .widgetAccentable()
                     Text(s.serverName)
-                        .font(.system(size: 12.5, weight: .semibold))
-                        .foregroundStyle(WidgetSlack.ink)
+                        .font(.caption.weight(.semibold))
+                        .foregroundStyle(.primary)
                         .lineLimit(1)
                 }
 
@@ -238,20 +187,18 @@ private struct TailMeshWidgetEntryView: View {
 
                 HStack(alignment: .firstTextBaseline, spacing: 2) {
                     Text("\(s.onlineNodes)")
-                        .font(.system(size: 34, weight: .medium).monospacedDigit())
-                        .tracking(-1)
-                        .foregroundStyle(WidgetSlack.ink)
+                        .font(.system(size: 34, weight: .bold, design: .rounded).monospacedDigit())
+                        .foregroundStyle(.primary)
                     Text("/ \(s.totalNodes)")
-                        .font(.system(size: 15, weight: .regular).monospacedDigit())
-                        .foregroundStyle(WidgetSlack.secondary)
+                        .font(.system(size: 15, weight: .medium, design: .rounded).monospacedDigit())
+                        .foregroundStyle(.secondary)
                 }
 
-                miniWaveAccent(ratio: s.totalNodes > 0 ? Double(s.onlineNodes) / Double(s.totalNodes) : 0.7)
-                    .frame(height: 22)
+                availabilityBar(online: s.onlineNodes, total: s.totalNodes, healthy: s.healthy)
 
                 Text(String(localized: "widget.online_and_exit", defaultValue: "Online · \(s.exitNodes) exit"))
-                    .font(.system(size: 11))
-                    .foregroundStyle(WidgetSlack.secondary)
+                    .font(.caption2)
+                    .foregroundStyle(.secondary)
 
                 Spacer(minLength: 2)
 
@@ -260,30 +207,29 @@ private struct TailMeshWidgetEntryView: View {
                         String(localized: "widget.pending_routes_count", defaultValue: "\(s.pendingRoutes) pending routes"),
                         systemImage: "exclamationmark.triangle.fill"
                     )
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(WidgetSlack.sunAmber)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.orange)
+                    .widgetAccentable()
                 } else {
                     Text(s.updatedAt, style: .time)
-                        .font(.system(size: 11).monospacedDigit())
-                        .foregroundStyle(WidgetSlack.tertiary)
+                        .font(.caption2.monospacedDigit())
+                        .foregroundStyle(.tertiary)
                 }
             }
             .frame(maxWidth: 138, maxHeight: .infinity, alignment: .leading)
 
-            Rectangle()
-                .fill(WidgetSlack.hairline)
-                .frame(width: 0.5)
+            Divider()
 
             VStack(alignment: .leading, spacing: 6) {
                 Text("widget.online_devices")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(WidgetSlack.secondary)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
 
                 if s.topOnlineNodes.isEmpty {
                     Spacer()
                     Text("widget.no_online_nodes")
                         .font(.caption)
-                        .foregroundStyle(WidgetSlack.secondary)
+                        .foregroundStyle(.secondary)
                     Spacer()
                 } else {
                     ForEach(s.topOnlineNodes.prefix(3)) { node in
@@ -296,70 +242,59 @@ private struct TailMeshWidgetEntryView: View {
         }
     }
 
-    // MARK: Large (Navy Header Slab + 4-Part Hairline Strip + Crisp White Table)
+    // MARK: Large
 
     private var largeView: some View {
         let s = entry.summary
-        return VStack(alignment: .leading, spacing: 10) {
+        return VStack(alignment: .leading, spacing: 12) {
             HStack {
                 HStack(spacing: 8) {
-                    Circle()
-                        .fill(s.healthy ? WidgetSlack.navyGlyph : WidgetSlack.nowRed)
-                        .frame(width: 8, height: 8)
+                    Image(systemName: "network")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(.white)
+                        .frame(width: 30, height: 30)
+                        .background(s.healthy ? Color.accentColor : Color.red, in: Circle())
+                        .widgetAccentable()
+
                     VStack(alignment: .leading, spacing: 1) {
                         Text(s.serverName)
-                            .font(.system(size: 15, weight: .semibold))
-                            .foregroundStyle(.white)
+                            .font(.subheadline.weight(.semibold))
                             .lineLimit(1)
                         Text(s.serverHost)
-                            .font(.system(size: 10.5, design: .monospaced))
-                            .foregroundStyle(.white.opacity(0.66))
+                            .font(.caption2.monospaced())
+                            .foregroundStyle(.secondary)
                             .lineLimit(1)
                     }
                 }
                 Spacer()
                 if let version = s.version {
                     Text(version)
-                        .font(.system(size: 10.5, design: .monospaced))
-                        .foregroundStyle(WidgetSlack.navyGlyph)
-                        .padding(.horizontal, 7)
+                        .font(.caption2.monospaced().weight(.medium))
+                        .foregroundStyle(.secondary)
+                        .padding(.horizontal, 8)
                         .padding(.vertical, 3)
-                        .background(Color.white.opacity(0.12), in: RoundedRectangle(cornerRadius: 5, style: .continuous))
+                        .background(.quaternary, in: Capsule())
                 }
             }
-            .padding(.horizontal, 12)
-            .padding(.vertical, 10)
-            .background(
-                LinearGradient(colors: [WidgetSlack.navyTop, WidgetSlack.navyBottom], startPoint: .topLeading, endPoint: .bottomTrailing),
-                in: RoundedRectangle(cornerRadius: 13, style: .continuous)
-            )
 
-            // 4-Part Hairline Strip
-            HStack(spacing: 0) {
-                miniStat(String(localized: "widget.stat.online", defaultValue: "Online"), value: "\(s.onlineNodes)", tint: WidgetSlack.healthyGreen)
-                Rectangle().fill(WidgetSlack.hairline).frame(width: 0.5, height: 26)
-                miniStat(String(localized: "widget.stat.total", defaultValue: "Total"), value: "\(s.totalNodes)", tint: WidgetSlack.ink)
-                Rectangle().fill(WidgetSlack.hairline).frame(width: 0.5, height: 26)
-                miniStat(String(localized: "widget.stat.exit", defaultValue: "Exit"), value: "\(s.exitNodes)", tint: WidgetSlack.blue)
-                Rectangle().fill(WidgetSlack.hairline).frame(width: 0.5, height: 26)
-                miniStat(String(localized: "widget.stat.pending_routes", defaultValue: "Pending"), value: "\(s.pendingRoutes)", tint: s.pendingRoutes > 0 ? WidgetSlack.nowRed : WidgetSlack.secondary)
+            HStack(spacing: 8) {
+                miniStat(String(localized: "widget.stat.online", defaultValue: "Online"), value: "\(s.onlineNodes)", tint: .green)
+                miniStat(String(localized: "widget.stat.total", defaultValue: "Total"), value: "\(s.totalNodes)", tint: .primary)
+                miniStat(String(localized: "widget.stat.exit", defaultValue: "Exit"), value: "\(s.exitNodes)", tint: .blue)
+                miniStat(String(localized: "widget.stat.pending_routes", defaultValue: "Pending"), value: "\(s.pendingRoutes)", tint: s.pendingRoutes > 0 ? .orange : .secondary)
             }
-            .padding(.vertical, 6)
-            .background(WidgetSlack.surface, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                    .strokeBorder(WidgetSlack.hairline, lineWidth: 0.5)
-            )
 
-            VStack(alignment: .leading, spacing: 6) {
+            Divider()
+
+            VStack(alignment: .leading, spacing: 7) {
                 Text("widget.online_nodes")
-                    .font(.system(size: 11, weight: .semibold))
-                    .foregroundStyle(WidgetSlack.secondary)
+                    .font(.caption2.weight(.semibold))
+                    .foregroundStyle(.secondary)
 
                 if s.topOnlineNodes.isEmpty {
                     Text("widget.no_online_nodes_currently")
                         .font(.caption)
-                        .foregroundStyle(WidgetSlack.secondary)
+                        .foregroundStyle(.secondary)
                         .padding(.vertical, 12)
                 } else {
                     ForEach(s.topOnlineNodes.prefix(5)) { node in
@@ -367,13 +302,6 @@ private struct TailMeshWidgetEntryView: View {
                     }
                 }
             }
-            .padding(11)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(WidgetSlack.surface, in: RoundedRectangle(cornerRadius: 13, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    .strokeBorder(WidgetSlack.hairline, lineWidth: 0.5)
-            )
 
             Spacer(minLength: 0)
 
@@ -391,8 +319,8 @@ private struct TailMeshWidgetEntryView: View {
                     )
                 )
             }
-            .font(.system(size: 10))
-            .foregroundStyle(WidgetSlack.tertiary)
+            .font(.caption2)
+            .foregroundStyle(.tertiary)
         }
     }
 
@@ -406,7 +334,7 @@ private struct TailMeshWidgetEntryView: View {
             Image(systemName: "network")
         } currentValueLabel: {
             Text("\(s.onlineNodes)")
-                .font(.system(.headline).monospacedDigit())
+                .font(.system(.headline, design: .rounded).monospacedDigit())
         }
         .gaugeStyle(.accessoryCircular)
     }
@@ -436,61 +364,43 @@ private struct TailMeshWidgetEntryView: View {
 
     // MARK: Components
 
-    private func miniWaveAccent(ratio: Double) -> some View {
-        let clamped = min(1.0, max(0.15, ratio))
-        return Canvas { ctx, size in
-            let w = size.width
-            let h = size.height
-            let pts: [CGPoint] = (0...24).map { i in
-                let t = Double(i) / 24.0
-                let wave = 0.5 + 0.34 * sin(t * .pi * 2.2 - 0.6) * clamped
-                return CGPoint(x: w * CGFloat(t), y: h * CGFloat(1.0 - wave))
+    private func availabilityBar(online: Int, total: Int, healthy: Bool) -> some View {
+        let ratio = total > 0 ? min(1.0, max(0.0, CGFloat(online) / CGFloat(total))) : 0
+        let tint: Color = !healthy ? .red : (ratio >= 0.7 ? .green : (ratio >= 0.35 ? .orange : .secondary))
+        return GeometryReader { geo in
+            ZStack(alignment: .leading) {
+                Capsule()
+                    .fill(.quaternary)
+                Capsule()
+                    .fill(tint)
+                    .frame(width: ratio > 0 ? max(5, geo.size.width * ratio) : 0)
+                    .widgetAccentable()
             }
-            var fill = Path()
-            fill.move(to: CGPoint(x: 0, y: h))
-            for pt in pts { fill.addLine(to: pt) }
-            fill.addLine(to: CGPoint(x: w, y: h))
-            fill.closeSubpath()
-            ctx.fill(
-                fill,
-                with: .linearGradient(
-                    Gradient(colors: [WidgetSlack.fillTop, WidgetSlack.fillBottom]),
-                    startPoint: .zero,
-                    endPoint: CGPoint(x: 0, y: h)
-                )
-            )
-            var stroke = Path()
-            stroke.move(to: pts[0])
-            for pt in pts.dropFirst() { stroke.addLine(to: pt) }
-            ctx.stroke(stroke, with: .color(WidgetSlack.curve), style: StrokeStyle(lineWidth: 2, lineCap: .round))
-
-            let nowPt = pts[14]
-            ctx.fill(Path(ellipseIn: CGRect(x: nowPt.x - 4, y: nowPt.y - 4, width: 8, height: 8)), with: .color(WidgetSlack.canvas))
-            ctx.fill(Path(ellipseIn: CGRect(x: nowPt.x - 2.6, y: nowPt.y - 2.6, width: 5.2, height: 5.2)), with: .color(WidgetSlack.nowRed))
         }
-        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        .frame(height: 5)
     }
 
     private func widgetNodeRow(_ node: WidgetNodeDigest) -> some View {
         HStack(spacing: 6) {
             Circle()
-                .fill(WidgetSlack.healthyGreen)
+                .fill(Color.green)
                 .frame(width: 6, height: 6)
                 .widgetAccentable()
             Text(node.name)
-                .font(.system(size: 12, weight: .medium))
-                .foregroundStyle(WidgetSlack.ink)
+                .font(.caption.weight(.medium))
+                .foregroundStyle(.primary)
                 .lineLimit(1)
             if node.isExitNode {
                 Image(systemName: "globe")
-                    .font(.system(size: 10))
-                    .foregroundStyle(WidgetSlack.blue)
+                    .font(.caption2)
+                    .foregroundStyle(Color.accentColor)
+                    .widgetAccentable()
             }
             Spacer(minLength: 4)
             if let ip = node.ipv4 {
                 Text(ip)
-                    .font(.system(size: 11, design: .monospaced).monospacedDigit())
-                    .foregroundStyle(WidgetSlack.secondary)
+                    .font(.caption2.monospaced().monospacedDigit())
+                    .foregroundStyle(.secondary)
                     .lineLimit(1)
             }
         }
@@ -499,13 +409,15 @@ private struct TailMeshWidgetEntryView: View {
     private func miniStat(_ label: String, value: String, tint: Color) -> some View {
         VStack(spacing: 2) {
             Text(value)
-                .font(.system(size: 17, weight: .semibold).monospacedDigit())
+                .font(.system(size: 18, weight: .bold, design: .rounded).monospacedDigit())
                 .foregroundStyle(tint)
                 .widgetAccentable()
             Text(label)
-                .font(.system(size: 10, weight: .medium))
-                .foregroundStyle(WidgetSlack.secondary)
+                .font(.caption2.weight(.medium))
+                .foregroundStyle(.secondary)
         }
+        .padding(.vertical, 8)
         .frame(maxWidth: .infinity)
+        .background(.quaternary.opacity(0.6), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }

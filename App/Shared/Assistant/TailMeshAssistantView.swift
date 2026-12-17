@@ -10,8 +10,8 @@ struct TailMeshAssistantWorkspaceView: View {
 
     private var tailMeshTheme: AssistantTheme {
         AssistantTheme(
-            accentColor: SlackWater.blue,
-            composerCornerRadius: 16,
+            accentColor: .accentColor,
+            composerCornerRadius: 18,
             composerSurfaceStyle: .frosted
         )
     }
@@ -25,7 +25,7 @@ struct TailMeshAssistantWorkspaceView: View {
                     if let profile = store.selectedProfile {
                         HStack(spacing: 6) {
                             Circle()
-                                .fill(store.overview?.healthy == true ? SlackWater.healthyGreen : SlackWater.sunAmber)
+                                .fill(store.overview?.healthy == true ? Color.green : Color.orange)
                                 .frame(width: 6.5, height: 6.5)
                             Text(
                                 String(
@@ -33,12 +33,12 @@ struct TailMeshAssistantWorkspaceView: View {
                                     defaultValue: "\(profile.name) · \(store.onlineNodeCount)/\(store.nodes.count) online"
                                 )
                             )
-                            .font(.system(size: 12, weight: .medium).monospacedDigit())
-                            .foregroundStyle(SlackWater.text)
+                            .font(.caption.weight(.medium).monospacedDigit())
+                            .foregroundStyle(.secondary)
                         }
-                        .padding(.horizontal, 9)
+                        .padding(.horizontal, 10)
                         .padding(.vertical, 4)
-                        .background(SlackWater.blueTint, in: RoundedRectangle(cornerRadius: SlackRadius.chip, style: .continuous))
+                        .background(AppleSurface.subtleFill, in: Capsule())
                     }
                 },
                 leadingComposerSettings: { EmptyView() },
@@ -65,7 +65,7 @@ struct TailMeshAssistantWorkspaceView: View {
         if let profile = store.selectedProfile {
             HStack(spacing: 6) {
                 Circle()
-                    .fill(store.overview?.healthy == true ? SlackWater.healthyGreen : SlackWater.sunAmber)
+                    .fill(store.overview?.healthy == true ? Color.green : Color.orange)
                     .frame(width: 6, height: 6)
                 Text(
                     String(
@@ -74,15 +74,15 @@ struct TailMeshAssistantWorkspaceView: View {
                     )
                 )
                 .font(.caption)
-                .foregroundStyle(SlackWater.text)
+                .foregroundStyle(.secondary)
             }
-            .padding(.horizontal, 10)
+            .padding(.horizontal, 11)
             .padding(.vertical, 5)
-            .background(SlackWater.blueTint, in: RoundedRectangle(cornerRadius: SlackRadius.chip, style: .continuous))
+            .background(AppleSurface.subtleFill, in: Capsule())
         } else {
             Text("assistant.welcome.disconnected")
                 .font(.caption)
-                .foregroundStyle(SlackWater.secondary)
+                .foregroundStyle(.secondary)
         }
     }
 }

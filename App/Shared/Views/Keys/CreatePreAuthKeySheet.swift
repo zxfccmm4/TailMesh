@@ -58,9 +58,7 @@ struct CreatePreAuthKeySheet: View {
                         }
 
                         Toggle("keys.create.reusable_toggle", isOn: $reusable)
-                            .tint(SlackWater.blue)
                         Toggle("keys.create.ephemeral_toggle", isOn: $ephemeral)
-                            .tint(SlackWater.blue)
 
                         TextField("keys.create.tags_placeholder", text: $rawTags)
                             .autocorrectionDisabled()
@@ -126,8 +124,6 @@ struct CreatePreAuthKeySheet: View {
                 }
             }
             .formStyle(.grouped)
-            .scrollContentBackground(.hidden)
-            .background(SlackWater.canvas.ignoresSafeArea())
             .animation(AppleMotion.smooth, value: generatedKey?.id)
             .navigationTitle("keys.create.title")
             #if os(iOS)
@@ -156,7 +152,6 @@ struct CreatePreAuthKeySheet: View {
                 }
             }
         }
-        .tint(SlackWater.blue)
         #if os(iOS)
         .presentationDragIndicator(.visible)
         #elseif os(macOS)
